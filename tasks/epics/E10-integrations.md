@@ -60,7 +60,7 @@
 ---
 
 ### E10-T03: Payment-processor adapter + sandbox fake
-**Status:** pending
+**Status:** completed
 **Background:** Card/ACH/Wire/RTP charging behind the `PaymentProcessor` port so
 E06/E11 never touch vendor SDKs directly (money-flow §5 timelines).
 **Files:**

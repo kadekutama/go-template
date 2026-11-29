@@ -33,6 +33,7 @@ type Config struct {
 	Coordination  CoordinationConfig  `koanf:"coordination"  validate:"required"`
 	Tenancy       TenancyConfig       `koanf:"tenancy"       validate:"required"`
 	FX            FXConfig            `koanf:"fx"            validate:"required"`
+	Payments      PaymentsConfig      `koanf:"payments"      validate:"required"`
 }
 
 // AppConfig identifies the deployment.
@@ -218,6 +219,45 @@ type FXConfig struct {
 	MaxDecimalLen     int    `koanf:"max_decimal_len"     validate:"required,min=1"`
 	StaleRetentionSec int    `koanf:"stale_retention_sec" validate:"required,min=1"`
 	MaxQuoteAgeSec    int    `koanf:"max_quote_age_sec"   validate:"required,min=1"`
+}
+
+// PaymentsConfig adapts the E10-T03 payment processor. The credential is an
+// environment variable NAME; its value is resolved at wiring time and never
+// stored in Config, YAML, or logs. Mode selects the credential-free sandbox
+// for dev/test or the credentialed live provider.
+type PaymentsConfig struct {
+	Mode                string                   `koanf:"mode"                  validate:"required,oneof=sandbox live"`
+	BaseURL             string                   `koanf:"base_url"              validate:"required,url"`
+	APIKeyEnv           string                   `koanf:"api_key_env"           validate:"required"`
+	Source              string                   `koanf:"source"                validate:"required,min=1,max=64"`
+	ChargePath          string                   `koanf:"charge_path"           validate:"required,startswith=/"`
+	RefundPath          string                   `koanf:"refund_path"           validate:"required,startswith=/"`
+	StatusPath          string                   `koanf:"status_path"           validate:"required,startswith=/"`
+	ChallengePath       string                   `koanf:"challenge_path"        validate:"required,startswith=/"`
+	WebhookPath         string                   `koanf:"webhook_path"          validate:"required,startswith=/"`
+	CallTimeoutSec      int                      `koanf:"call_timeout_sec"      validate:"required,min=1"`
+	MaxResponseBytes    int64                    `koanf:"max_response_bytes"    validate:"required,min=1"`
+	WebhookToleranceSec int                      `koanf:"webhook_tolerance_sec" validate:"required,min=1"`
+	SandboxLatencyMS    int                      `koanf:"sandbox_latency_ms"    validate:"min=0"`
+	Settlement          PaymentsSettlementConfig `koanf:"settlement"            validate:"required"`
+}
+
+// PaymentsSettlementConfig maps each rail to its operator-configurable
+// expected settlement window. Base defaults mirror docs/money-flow.md §5.
+type PaymentsSettlementConfig struct {
+	Card   SettlementWindowConfig `koanf:"card"`
+	ACH    SettlementWindowConfig `koanf:"ach"`
+	Wire   SettlementWindowConfig `koanf:"wire"`
+	RTP    SettlementWindowConfig `koanf:"rtp"`
+	Crypto SettlementWindowConfig `koanf:"crypto"`
+	Wallet SettlementWindowConfig `koanf:"wallet"`
+}
+
+// SettlementWindowConfig is an inclusive hour range. Max may equal Min for
+// rails with a single expected window; Min must never exceed Max.
+type SettlementWindowConfig struct {
+	MinHours int64 `koanf:"min_hours" validate:"min=0"`
+	MaxHours int64 `koanf:"max_hours" validate:"min=0"`
 }
 
 // CoordinationConfig points at the etcd coordination plane.

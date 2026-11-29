@@ -1,0 +1,24 @@
+# Per-operation quotas for the E10-T03 payment processor adapter (E09.1-T03
+# policy format). These are conservative published-plan defaults; production
+# overlays MUST raise them for a purchased plan. No operation is unmetered.
+policies:
+  - provider: payment-processor
+    operation: charge
+    budget: 100
+    window: 1m
+    max_wait: 5s
+  - provider: payment-processor
+    operation: refund
+    budget: 100
+    window: 1m
+    max_wait: 5s
+  - provider: payment-processor
+    operation: status
+    budget: 300
+    window: 1m
+    max_wait: 5s
+  - provider: payment-processor
+    operation: challenge
+    budget: 100
+    window: 1m
+    max_wait: 5s

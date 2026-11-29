@@ -16,7 +16,8 @@
     "webhook",
     "coordination",
     "tenancy",
-    "fx"
+    "fx",
+    "payments"
   ],
   "properties": {
     "app": {
@@ -398,6 +399,134 @@
         "max_quote_age_sec": {
           "type": "integer",
           "minimum": 1
+        }
+      }
+    },
+    "payments": {
+      "type": "object",
+      "required": [
+        "mode",
+        "base_url",
+        "api_key_env",
+        "source",
+        "charge_path",
+        "refund_path",
+        "status_path",
+        "challenge_path",
+        "webhook_path",
+        "call_timeout_sec",
+        "max_response_bytes",
+        "webhook_tolerance_sec",
+        "sandbox_latency_ms",
+        "settlement"
+      ],
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": ["sandbox", "live"]
+        },
+        "base_url": {
+          "type": "string",
+          "minLength": 1
+        },
+        "api_key_env": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "charge_path": {
+          "type": "string",
+          "pattern": "^/"
+        },
+        "refund_path": {
+          "type": "string",
+          "pattern": "^/"
+        },
+        "status_path": {
+          "type": "string",
+          "pattern": "^/"
+        },
+        "challenge_path": {
+          "type": "string",
+          "pattern": "^/"
+        },
+        "webhook_path": {
+          "type": "string",
+          "pattern": "^/"
+        },
+        "call_timeout_sec": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "max_response_bytes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "webhook_tolerance_sec": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "sandbox_latency_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "settlement": {
+          "type": "object",
+          "required": ["card", "ach", "wire", "rtp", "crypto", "wallet"],
+          "properties": {
+            "card": {
+              "type": "object",
+              "required": ["min_hours", "max_hours"],
+              "properties": {
+                "min_hours": {"type": "integer", "minimum": 0},
+                "max_hours": {"type": "integer", "minimum": 0}
+              }
+            },
+            "ach": {
+              "type": "object",
+              "required": ["min_hours", "max_hours"],
+              "properties": {
+                "min_hours": {"type": "integer", "minimum": 0},
+                "max_hours": {"type": "integer", "minimum": 0}
+              }
+            },
+            "wire": {
+              "type": "object",
+              "required": ["min_hours", "max_hours"],
+              "properties": {
+                "min_hours": {"type": "integer", "minimum": 0},
+                "max_hours": {"type": "integer", "minimum": 0}
+              }
+            },
+            "rtp": {
+              "type": "object",
+              "required": ["min_hours", "max_hours"],
+              "properties": {
+                "min_hours": {"type": "integer", "minimum": 0},
+                "max_hours": {"type": "integer", "minimum": 0}
+              }
+            },
+            "crypto": {
+              "type": "object",
+              "required": ["min_hours", "max_hours"],
+              "properties": {
+                "min_hours": {"type": "integer", "minimum": 0},
+                "max_hours": {"type": "integer", "minimum": 0}
+              }
+            },
+            "wallet": {
+              "type": "object",
+              "required": ["min_hours", "max_hours"],
+              "properties": {
+                "min_hours": {"type": "integer", "minimum": 0},
+                "max_hours": {"type": "integer", "minimum": 0}
+              }
+            }
+          }
         }
       }
     },

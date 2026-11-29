@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/kadekutama/go-template/internal/domain/entity"
+	"github.com/kadekutama/go-template/internal/domain/valueobject"
 	"github.com/kadekutama/go-template/internal/infrastructure/auth/apikey"
 	"github.com/kadekutama/go-template/internal/infrastructure/cache/hybrid"
 	"github.com/kadekutama/go-template/internal/infrastructure/coordination/etcd"
@@ -14,6 +15,7 @@ import (
 	"github.com/kadekutama/go-template/internal/infrastructure/httpclient"
 	"github.com/kadekutama/go-template/internal/infrastructure/logging"
 	"github.com/kadekutama/go-template/internal/infrastructure/messaging/redpanda"
+	"github.com/kadekutama/go-template/internal/infrastructure/payments"
 	"github.com/kadekutama/go-template/internal/infrastructure/tracing"
 	"github.com/kadekutama/go-template/internal/infrastructure/webhook"
 )
@@ -206,6 +208,63 @@ func (c FXConfig) APIKey(lookup func(string) (string, bool)) (string, error) {
 	}
 
 	return value, nil
+}
+
+// APIKey resolves the payment processor credential from the environment
+// variable named by payments.api_key_env. In sandbox mode no credential is
+// required. The secret value is returned only to the adapter constructor and
+// never stored in Config or logged.
+func (c PaymentsConfig) APIKey(lookup func(string) (string, bool)) (string, error) {
+	if lookup == nil {
+		return "", entity.NewError(payments.CodeInvalidConfig, "payments: environment lookup is required")
+	}
+
+	name := strings.TrimSpace(c.APIKeyEnv)
+	if !isEnvVarName(name) {
+		return "", entity.NewError(payments.CodeInvalidConfig, "payments: api_key_env must be an uppercase environment variable name")
+	}
+
+	if strings.EqualFold(strings.TrimSpace(c.Mode), payments.ModeSandbox) {
+		return "", nil
+	}
+
+	value, ok := lookup(name)
+	if !ok || strings.TrimSpace(value) == "" {
+		return "", entity.NewError(payments.CodeInvalidConfig, "payments: provider api key is not configured")
+	}
+
+	return value, nil
+}
+
+// SettlementWindows maps the configured per-rail hour ranges onto the adapter's
+// validated windows. An inverted range fails closed with a typed config error.
+func (c PaymentsConfig) SettlementWindows() (map[valueobject.PaymentMethod]payments.SettlementWindow, error) {
+	entries := []struct {
+		method valueobject.PaymentMethod
+		window SettlementWindowConfig
+	}{
+		{valueobject.MethodCard, c.Settlement.Card},
+		{valueobject.MethodACH, c.Settlement.ACH},
+		{valueobject.MethodWire, c.Settlement.Wire},
+		{valueobject.MethodRTP, c.Settlement.RTP},
+		{valueobject.MethodCrypto, c.Settlement.Crypto},
+		{valueobject.MethodWallet, c.Settlement.Wallet},
+	}
+
+	windows := make(map[valueobject.PaymentMethod]payments.SettlementWindow, len(entries))
+	for _, entry := range entries {
+		if entry.window.MinHours > entry.window.MaxHours {
+			return nil, entity.NewError(payments.CodeInvalidConfig,
+				"payments: settlement window for "+string(entry.method)+" has min_hours greater than max_hours")
+		}
+
+		windows[entry.method] = payments.SettlementWindow{
+			Min: time.Duration(entry.window.MinHours) * time.Hour,
+			Max: time.Duration(entry.window.MaxHours) * time.Hour,
+		}
+	}
+
+	return windows, nil
 }
 
 // envVarNamePattern matches an uppercase POSIX-style environment variable

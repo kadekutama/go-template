@@ -25,11 +25,18 @@ type ChargeRequest struct {
 }
 
 // ChargeResult is the provider's charge answer, including challenge state.
+// ReturnURL, ClientToken, DeclineCode, and Exemption are additive (E10-T03):
+// an empty value means "not applicable" for that outcome. They carry SCA/3DS
+// challenge detail and final-decline metadata without leaking provider types.
 type ChargeResult struct {
 	ProviderID     string
 	Status         string
 	RequiresAction bool
 	TraceID        string
+	ReturnURL      string
+	ClientToken    string
+	DeclineCode    string
+	Exemption      string
 }
 
 // RefundChargeRequest reverses a provider charge under explicit policy.

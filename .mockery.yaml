@@ -143,3 +143,9 @@ packages:
       filename: "{{.InterfaceName}}.go"
       dir: test/mock/resilience
       pkgname: mockresilience
+  github.com/kadekutama/go-template/internal/shared/kernel/sleep:
+    config:
+      all: true
+      filename: "{{.InterfaceName}}.go"
+      dir: test/mock/sleep
+      pkgname: mocksleep

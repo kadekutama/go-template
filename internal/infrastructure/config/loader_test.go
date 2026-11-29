@@ -261,7 +261,7 @@ func TestSchemaAlignsWithStruct(t *testing.T) {
 		have[name] = true
 	}
 
-	for _, section := range []string{"app", "server", "database", "cache", "auth", "nats", "redpanda", "webhook", "coordination", "tenancy", "fx"} {
+	for _, section := range []string{"app", "server", "database", "cache", "auth", "nats", "redpanda", "webhook", "coordination", "tenancy", "fx", "payments"} {
 		if !have[section] {
 			t.Errorf("schema root required[] missing section %q", section)
 		}

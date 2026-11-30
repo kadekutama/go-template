@@ -48,6 +48,12 @@ permissions:
     resource: "python3 tasks/scripts/test_check_tasks.py*"
     effect: ask
   - action: shell
+    resource: "./tasks/scripts/gate-check.sh*"
+    effect: ask
+  - action: shell
+    resource: "tasks/scripts/gate-check.sh*"
+    effect: ask
+  - action: shell
     resource: "make*"
     effect: ask
   - action: shell
@@ -199,27 +205,42 @@ For the test audit, enumerate every changed test function by path/name and recor
 
 ## Makefile command policy
 
-- You may request approval to run any target from the repository-root Makefile.
-  Before asking, inspect the target recipe, prerequisites, and invoked scripts;
-  never assume a target is safe from its name. Use only `make <target>` against
-  the repository Makefile, not `-f`/`-C` or injected variable overrides.
-- Run a target only if its complete recipe is inspection/verification-only and
-  does not write/delete project files, alter persistent database/service/
-  deployment state, install dependencies, or otherwise change external state.
-  Temporary test output and tool caches are acceptable. Targets such as `fmt`,
+- You may request approval to run any target from the repository-root Makefile
+  or `./tasks/scripts/gate-check.sh <GATE>`. Before asking, inspect the target
+  recipe, prerequisites, and invoked scripts; never assume a target is safe from
+  its name. Use only `make <target>` against the repository Makefile, not
+  `-f`/`-C` or injected variable overrides.
+- Run a target or gate script only if its complete recipe is
+  inspection/verification-only and does not write/delete project files, alter
+  persistent database/service/deployment state, install dependencies, or
+  otherwise change external state. Temporary test output and tool caches are
+  acceptable. Read-only verification targets such as `build`, `lint`, `nilaway`,
+  `verify-all`,
+  `vet`, `gopls-check`, `fmt-check`, `test`, `test-unit`, `test-race`,
+  `validate-config`, and `./tasks/scripts/gate-check.sh <GATE>` (including `G4`)
+  are safe in review-only mode: ephemeral Testcontainers booted and cleaned up
+  within `go test` do not alter persistent external state, and skip cleanly via
+  `SkipIfNoDocker` when no Docker daemon is reachable. Targets such as `fmt`,
   `verify` (which depends on `fmt`), `generate`/`generate-mocks`, `clean`,
   `setup`/`deps`, `build-all`, `migrate-up`/`migrate-down`/`migrate-create`,
-  `db-seed`/`db-reset`, `dev-up`/`dev-down`, and `docker-build` are not safe in
-  review-only mode. `migrate-lint` starts a Docker dev database; `test-integration`
-  and `test-all` start test containers. Do not run those or other targets that
-  start containers or alter persistent external state without an explicit owner
-  scope/role decision. Inspect `migrate-status`, `validate-config`, `dev-logs`,
-  and all other script-backed targets before classifying them.
+  `migrate-lint` (starts a Docker dev database), `db-seed`/`db-reset`,
+  `dev-up`/`dev-down`, `docker-build`, `test-integration`, and `test-all` are
+  not safe in review-only mode without an explicit owner scope/role decision.
+  Inspect `migrate-status`, `dev-logs`, and all other script-backed targets
+  before classifying them.
 - Every Makefile command remains approval-gated. If the requested target has
   disallowed side effects, do not run it; identify the target and its recipe
   effects and ask the owner to choose a safe alternative or explicitly change
   the review scope. Markdown edits remain permitted; do not edit non-Markdown
   files.
+- `verify-all` is safe in review-only mode. Its recipe runs
+  `scripts/verify/all.sh`, which probes the Docker daemon, runs `setup.sh
+  --check` (report-only, installs nothing), the script-backed unit/integration/
+  contract suites, the race suite, lint, nilaway, the default `G4` gate, and
+  SDD checks. It never runs `make setup`, `make fmt`, migrations, or any
+  deployment state change; Testcontainers are ephemeral and cleaned up by the
+  test process. Request approval for `make verify-all` like other safe Makefile
+  targets and record its result in the review report's verification section.
 
 ## Output
 

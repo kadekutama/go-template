@@ -16,9 +16,9 @@ func Statements() []StatementFixture {
 			Raw:         "date,amount,currency,reference\n2026-09-01,250.00,USD,pst-test-transfer-01\n",
 		},
 		{
-			StatementID: "stmt-test-mt940-01",
-			Format:      "MT940",
-			Raw:         ":20:STMT-01\n:25:ACCT-01\n:60F:C260901USD100000,00\n:61:2609010901DR250,00NTRFpst-test-transfer-01\n",
+			StatementID: "stmt-test-camt053-01",
+			Format:      "camt.053",
+			Raw:         `<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.02"><BkToCstmrStmt><Stmt><Id>STMT-01</Id><Acct><Id><IBAN>DE89370400440532013000</IBAN></Id></Acct><Ntry><Amt Ccy="USD">250.00</Amt><CdtDbtInd>DEBT</CdtDbtInd><BookgDt><Dt>2026-09-01</Dt></BookgDt><AddtlTxInf>pst-test-transfer-01</AddtlTxInf></Ntry></Stmt></BkToCstmrStmt></Document>`,
 		},
 	}
 }

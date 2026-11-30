@@ -1,0 +1,24 @@
+[workspace]
+name = "go-template"
+channels = ["conda-forge"]
+platforms = ["linux-64", "linux-aarch64", "osx-arm64", "osx-64"]
+
+[dependencies]
+go = ">=1.27.3,<1.28"
+clang = "*"
+clangxx = "*"
+make = "*"
+shellcheck = "*"
+docker-cli = "*"
+docker-compose = "*"
+kubernetes-client = "*"
+syft = "*"
+gopls = "*"
+atlasgo = "*"
+graphviz = "*"
+
+[target.linux-64.dependencies]
+k6 = "*"
+
+[target.osx-64.dependencies]
+k6 = "*"

@@ -242,32 +242,54 @@ func startUnleashServer(ctx context.Context, networkName, adminPassword string) 
 }
 
 // loginAdmin establishes the admin session cookie used for flag and token
-// administration.
+// administration. A healthy /health response can precede default-admin
+// seeding, so a 401 is retried with a bounded backoff instead of failing the
+// whole suite on a container startup race.
 func (h *unleashHarness) loginAdmin(ctx context.Context, username, password string) error {
 	body, err := jsonparser.Marshal(map[string]string{"username": username, "password": password})
 	if err != nil {
 		return fmt.Errorf("encode login: %w", err)
 	}
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, h.baseURL+"/auth/simple/login", bytes.NewReader(body))
-	if err != nil {
-		return fmt.Errorf("login request: %w", err)
+	const (
+		maxLoginAttempts = 12
+		loginRetryDelay  = 250 * time.Millisecond
+	)
+
+	var lastStatus int
+
+	for attempt := 1; attempt <= maxLoginAttempts; attempt++ {
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost, h.baseURL+"/auth/simple/login", bytes.NewReader(body))
+		if err != nil {
+			return fmt.Errorf("login request: %w", err)
+		}
+
+		req.Header.Set("Content-Type", "application/json")
+
+		resp, err := h.adminClient.Do(req)
+		if err != nil {
+			return fmt.Errorf("login: %w", err)
+		}
+
+		lastStatus = resp.StatusCode
+		drainBody(resp)
+
+		if resp.StatusCode == http.StatusOK {
+			return nil
+		}
+
+		if resp.StatusCode != http.StatusUnauthorized || attempt == maxLoginAttempts {
+			return fmt.Errorf("%w: status %d", errUnleashLogin, resp.StatusCode)
+		}
+
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(loginRetryDelay):
+		}
 	}
 
-	req.Header.Set("Content-Type", "application/json")
-
-	resp, err := h.adminClient.Do(req)
-	if err != nil {
-		return fmt.Errorf("login: %w", err)
-	}
-
-	defer drainBody(resp)
-
-	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("%w: status %d", errUnleashLogin, resp.StatusCode)
-	}
-
-	return nil
+	return fmt.Errorf("%w: status %d after %d attempts", errUnleashLogin, lastStatus, maxLoginAttempts)
 }
 
 // createBackendToken mints one development backend token for SDK polling.

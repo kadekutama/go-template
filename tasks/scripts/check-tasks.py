@@ -42,6 +42,24 @@ CLAIMS = TASKS / "claims"
 EVIDENCE = TASKS / "evidence"
 HANDOFFS = TASKS / "handoffs"
 REVIEWS = TASKS / "reviews"
+
+# Commands executed by `make verify-all`. A packet declaring
+# `**Verification Profile:** canonical` must record each one with exit 0 in
+# the evidence file's `## Canonical Verification` section. Legacy packets
+# without that field are grandfathered.
+CANONICAL_VERIFICATION = (
+    "docker info",
+    "./scripts/dev/setup.sh --check",
+    "./scripts/test/unit.sh",
+    "./scripts/test/integration.sh -- -count=1",
+    "./scripts/test/contract.sh",
+    "go test -race -count=1 ./...",
+    "make lint",
+    "make nilaway",
+    "./tasks/scripts/gate-check.sh",
+    "python3 tasks/scripts/check-tasks.py",
+)
+
 FLAGS = set(sys.argv[1:])
 SUPPORTED_FLAGS = {
     "--adrs", "--breakers", "--codes", "--dirs", "--docs", "--events",
@@ -435,6 +453,23 @@ def review_record_issues(
     return issues
 
 
+def canonical_check_required(packet_text: str, status: str) -> bool:
+    """Canonical evidence is a completion gate, not a specification gate."""
+    return status == "completed" and bool(
+        re.search(r"^\*\*Verification Profile:\*\*\s*canonical\s*$", packet_text, re.M)
+    )
+
+
+def canonical_exit_is_zero(lines: list[str], command: str) -> bool:
+    """True only when the table row's Exit cell, not its Evidence text, is 0."""
+    for line in lines:
+        cells = [cell.strip() for cell in line.split("|")]
+        if len(cells) >= 4 and command in cells[1] and cells[2] == "0":
+            return True
+
+    return False
+
+
 def check_sdd(all_tasks: dict[str, dict]) -> None:
     """Validate repository-visible state needed for cross-harness takeover."""
     templates = [
@@ -478,6 +513,35 @@ def check_sdd(all_tasks: dict[str, dict]) -> None:
         review_modes[tid] = review_mode
         for issue in packet_review_errors:
             errors.append(f"--sdd: {tid} {issue}")
+
+        # Only completed tasks are required to have canonical verification
+        # evidence. A packet created from the template is canonical by default;
+        # checking it during pending/in_progress would break SDD §3.1/§7 before
+        # evidence can exist.
+        if canonical_check_required(text, all_tasks.get(tid, {}).get("Status", "")):
+            evidence_path = EVIDENCE / f"{tid}.md"
+            if not evidence_path.exists():
+                errors.append(f"--sdd: canonical-profile task {tid} has no evidence")
+            else:
+                evidence_text = evidence_path.read_text()
+                section = re.search(
+                    r"^## Canonical Verification\s*$\n(.*?)(?=^## |\Z)",
+                    evidence_text,
+                    re.M | re.S,
+                )
+                if not section:
+                    errors.append(
+                        f"--sdd: {tid} evidence missing ## Canonical Verification section"
+                    )
+                else:
+                    body_lines = section.group(1).splitlines()
+                    for command in CANONICAL_VERIFICATION:
+                        if not canonical_exit_is_zero(body_lines, command):
+                            errors.append(
+                                f"--sdd: {tid} evidence missing canonical command '{command}' "
+                                "or its exit 0 row"
+                            )
+
         if spec_status and spec_status.group(1) == "ready":
             if not re.search(r"^\*\*Decision:\*\*\s*approved\s*$", text, re.M):
                 errors.append(f"--sdd: ready packet {tid} is not approved")

@@ -28,6 +28,16 @@ fi
 
 cd "${BASE_DIR}"
 
+# Ensure workspace Pixi, global Pixi, and Go bin directories are on PATH for non-login shells
+LOCAL_PIXI_BIN="${BASE_DIR}/.pixi/envs/default/bin"
+PIXI_BIN="${PIXI_HOME:-${HOME}/.pixi}/bin"
+GOPATH_BIN="${GOPATH:-${HOME}/go}/bin"
+for p in "${HOME}/.local/bin" "${GOPATH_BIN}" "${PIXI_BIN}" "${LOCAL_PIXI_BIN}"; do
+    if [[ -d "${p}" && ":${PATH}:" != *":${p}:"* ]]; then
+        export PATH="${p}:${PATH}"
+    fi
+done
+
 # Ensure CGO is enabled with available compiler for -race tests
 if [[ -z "${CGO_ENABLED:-}" || "${CGO_ENABLED}" == "0" ]]; then
     if command -v clang >/dev/null 2>&1; then

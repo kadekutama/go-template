@@ -1,0 +1,3 @@
+﻿date,amount,currency,reference,type,description
+2026-09-01,250.00,USD,"pst, csv-01",CREDIT,"quoted ""text"""
+2026-09-01,-75.00,USD,pst-csv-02,DEBIT,second

@@ -84,3 +84,23 @@ jobs:
 
       - name: Build all binaries
         run: make build-all
+
+  verify-all:
+    name: canonical verification gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # The canonical script checks the Docker daemon and every developer CLI,
+      # so bootstrap the same Pixi toolchain local harnesses use first.
+      - name: Bootstrap toolchain
+        run: make setup
+
+      - name: Canonical verification (tests, race, lint, nilaway, gate, SDD)
+        run: make verify-all
+        env:
+          GATE: G4

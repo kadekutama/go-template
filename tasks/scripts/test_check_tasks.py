@@ -509,5 +509,33 @@ None yet.
 """
 
 
+class CanonicalVerificationGateTest(unittest.TestCase):
+    def test_gate_only_applies_to_completed_canonical_packets(self) -> None:
+        packet = "**Task:** E99-T99\n**Verification Profile:** canonical\n"
+        self.assertFalse(check_tasks.canonical_check_required(packet, "pending"))
+        self.assertFalse(check_tasks.canonical_check_required(packet, "in_progress"))
+        self.assertTrue(check_tasks.canonical_check_required(packet, "completed"))
+        self.assertFalse(
+            check_tasks.canonical_check_required(
+                "**Task:** E99-T99\n**Verification Profile:** none\n", "completed"
+            )
+        )
+
+    def test_exit_cell_must_be_exactly_zero(self) -> None:
+        lines = [
+            "| `make lint` | 0 | 0 issues |",
+            "| `make nilaway` | 1 | 0 findings |",
+            "| `make test-race` | 0 | zero races |",
+        ]
+        self.assertTrue(check_tasks.canonical_exit_is_zero(lines, "make lint"))
+        self.assertFalse(check_tasks.canonical_exit_is_zero(lines, "make nilaway"))
+        self.assertTrue(check_tasks.canonical_exit_is_zero(lines, "make test-race"))
+        self.assertFalse(check_tasks.canonical_exit_is_zero(lines, "make verify"))
+
+    def test_command_in_evidence_column_does_not_count(self) -> None:
+        lines = ["| other command | 0 | used `make nilaway` successfully |"]
+        self.assertFalse(check_tasks.canonical_exit_is_zero(lines, "make nilaway"))
+
+
 if __name__ == "__main__":
     unittest.main()

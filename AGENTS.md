@@ -162,7 +162,7 @@ The audit and open risks are recorded in `docs/repository-audit.md`.
 - Unit tests for all business logic
 - Integration tests for all infrastructure adapters
 - Contract tests for API boundaries
-- Run: `make test-all` before committing
+- Run: `make verify-all` before committing (canonical pipeline; see "Mandatory Pre-Commit & Verification Protocol" below)
 
 ### Unit Test Structure and Scoping Policy
 
@@ -433,40 +433,24 @@ When implementing tests for different function signatures, inspect these referen
 
 ### Mandatory Pre-Commit & Verification Protocol
 
-No task claim may be released (`Status: released`) and no work may be considered complete without running and passing the full verification pipeline:
+No task claim may be released (`Status: released`) and no work may be considered complete without running and passing **one canonical command**:
 
-1. **Environment Setup**:
-   - Tool binaries (`clang`, `golangci-lint`, `pixi`) reside in `/home/kadekutama/.pixi/bin`.
-   - Ensure PATH is exported: `export PATH="$HOME/.pixi/bin:$PATH"`.
-   - The Go race detector (`-race`) requires CGO and a C compiler. In standard Go and CI, this is enabled by default. In Pixi/Conda environments, set this persistently once via `go env -w CGO_ENABLED=1 CC=clang`.
-   - **Automatic Toolchain & Dependency Bootstrap**:
-     If any tool, compiler, or dependency is missing or not found on PATH, run the single setup script:
-     ```bash
-     ./scripts/dev/setup.sh
-     # or: make setup
-     ```
-     This script automatically:
-     1. Checks and installs `pixi` (`https://pixi.sh/install.sh`) if absent.
-     2. Installs core toolchains via Pixi (`go`, `clang`, `clangxx`, `make`, `shellcheck`, `docker-cli`, `docker-compose`, `kubernetes-client`, `k6`, `syft`, `atlasgo`, `graphviz`).
-     3. Configures CGO persistently (`go env -w CGO_ENABLED=1 CC=clang`).
-     4. Downloads and verifies Go modules (`go mod download && go mod verify`).
-     5. Installs Go developer tools (`goimports`, `golangci-lint` v2.13.2, `nilaway` via `@latest`, `pprof` v0.0.0-20261014150452-c3b4e57cab2c, `govulncheck`, `gosec`, `go-licenses`, `mockery`, `buf`, `oapi-codegen`, `air`, `goose`) and links them into `~/.pixi/bin`.
-2. **Formatting**:
-   - Run `gofmt -s -w .` and `goimports -l -w .`.
-3. **Strict Linting & Inter-Procedural Nil Analysis**:
-   - Run `make lint` (executes `gopls check -severity=hint`, `golangci-lint run ./...` with the complete configured analyzer set including `modernize`, `depguard`, and `forbidigo`, `shellcheck`, and `nilaway`). Do not disable analyzers to silence findings; fix those in the active change surface and report findings owned by other tasks.
-   - Must exit with **0 issues**.
-4. **Race-Detector Test Suite**:
-   - Run `go test -v -race ./...` (or `make test-race`).
-   - Must pass with **zero data races**.
-5. **Gate Check**:
-   - Run `./tasks/scripts/gate-check.sh <GATE>` (e.g., `G2` for domain layer, `G4` for adapters/DX).
-   - Statement coverage must meet or exceed the gate threshold (Domain >= 90%).
-6. **SDD Specification Validation**:
-   - Run `python3 tasks/scripts/check-tasks.py --format --graph --sdd --specs --events --codes`.
-   - Must report `OK: structural checks passed`.
-7. **Durable Evidence**:
-   - The terminal output and exit status of each command above must be documented in `tasks/evidence/<TASK-ID>.md`.
+```bash
+make verify-all
+```
+
+`make verify-all` runs `scripts/verify/all.sh`, the single source of truth for verification. Every harness and chat session MUST run it; do not substitute a hand-picked subset of commands. It performs, in order:
+
+1. **Environment preflight** — exports `~/.pixi/bin` and local Go bins on PATH, checks that `go` and `docker` exist, and verifies `docker info` reports a daemon `ServerVersion` (a client-only Docker installation fails). Runs `./scripts/dev/setup.sh --check`.
+2. **All test targets** — `./scripts/test/unit.sh`, `./scripts/test/integration.sh -- -count=1` (live Testcontainers, uncached), and `./scripts/test/contract.sh`, plus `CGO_ENABLED=1 CC=clang go test -race -count=1 ./...` for the full race suite. Must pass with zero failures and zero data races.
+3. **Static analysis** — `make lint` (gopls Hint diagnostics, golangci-lint with the complete `modernize`/`depguard`/`forbidigo` suites, shellcheck) with **0 issues**, and `make nilaway` with no findings. Do not disable analyzers to silence findings; fix issues in the active change surface and report findings owned by other tasks.
+4. **Gate and SDD checks** — `./tasks/scripts/gate-check.sh <GATE>` (set `GATE`; default `G4`; coverage must meet the gate threshold) and `python3 tasks/scripts/check-tasks.py --format --graph --sdd --specs --events --codes`, which must report `OK: structural checks passed`.
+
+If a tool is missing, the script stops non-zero and names it; run `./scripts/dev/setup.sh` (or `make setup`) to bootstrap the Pixi toolchain, Go modules, and developer CLIs. In Pixi/Conda environments set `go env -w CGO_ENABLED=1 CC=clang` once for the race detector.
+
+**Sandboxed Docker verification:** When running inside an isolated terminal sandbox where `/var/run/docker.sock` is not mounted, `docker info` fails inside the sandbox (`docker daemon unreachable`). For Docker-dependent verification commands (`make verify-all`, `make test-integration`, `./tasks/scripts/gate-check.sh G4`, `./tasks/scripts/gate-check.sh G5`), try sandboxed first if required by the harness, and when `docker info` fails because the daemon is unreachable in the sandbox, immediately retry **only that Docker-requiring command** outside the sandbox (`BypassSandbox: true` in Antigravity) so the platform triggers the host-execution approval prompt instead of halting without prompting.
+
+**Durable evidence:** record the exact command, commit, environment (Pixi/CGO toolchain and Docker daemon version), exit status, and terminal output for each step in `tasks/evidence/<TASK-ID>.md`. Packets marked `**Verification Profile:** canonical` are mechanically checked by `check-tasks.py --sdd`: their evidence MUST contain a `## Canonical Verification` table with a `0` exit for each canonical command. Legacy packets without that field are grandfathered.
 
 ### Documentation
 - Update relevant `.md` files in `docs/` with changes

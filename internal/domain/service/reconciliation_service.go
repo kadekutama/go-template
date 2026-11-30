@@ -318,8 +318,10 @@ func duplicateBreaks(duplicates []entity.ExternalStatementLine, cfg MatchConfig)
 }
 
 func matchByReference(ledger []LedgerFact, external []entity.ExternalStatementLine, cfg MatchConfig) ([]MatchGroup, []entity.ReconciliationBreak, error) {
-	ledgerByRef := lo.GroupBy(ledger, func(f LedgerFact) string { return f.Reference })
-	externalByRef := lo.GroupBy(external, func(l entity.ExternalStatementLine) string { return l.Reference })
+	ledgerByRef := lo.GroupBy(ledger, func(f LedgerFact) string { return NormalizeReference(f.Reference) })
+	externalByRef := lo.GroupBy(external, func(l entity.ExternalStatementLine) string {
+		return NormalizeReference(l.Reference)
+	})
 	refs := lo.Union(lo.Keys(ledgerByRef), lo.Keys(externalByRef))
 	// lo.Keys reads map iteration order, so sort to keep the deterministic
 	// reference walk that break ordering depends on.

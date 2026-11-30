@@ -342,7 +342,11 @@ Runs Pact contract verification for external API boundaries.
 ```bash
 make test-all
 ```
-Runs all unit, integration, and contract tests sequentially.
+Runs all unit, integration, and contract tests sequentially. For the
+**canonical** pre-commit pipeline used by every harness and chat session, run
+`make verify-all` instead: it adds the Docker preflight, uncached Testcontainers
+run, race detector, strict linting, nilaway, the target gate, and SDD checks in
+one command with a single exit status.
 
 ---
 
@@ -352,13 +356,22 @@ Before committing changes or releasing an SDD task claim:
 
 ### Single-Command Pre-Commit Verification
 ```bash
-make verify
+make verify-all
 ```
-Runs:
-1. `make fmt` (formats all code)
-2. `make lint` (`fmt-check` + `gopls-check` + `golangci-lint` + `shellcheck`)
-3. `make test-race` (zero data races across all packages)
-4. SDD structural task check (`check-tasks.py`)
+This is the mandatory canonical command (see `AGENTS.md`). `make verify` remains
+available as a lighter local shortcut (format + lint + race + SDD checks) but
+does **not** satisfy task completion: it skips the Docker preflight and the
+script-backed unit/integration/contract targets.
+`make verify-all` runs `scripts/verify/all.sh`, which performs:
+1. Docker daemon preflight (`docker info` must report a Server version) and
+   `./scripts/dev/setup.sh --check` (report-only; installs nothing)
+2. `./scripts/test/unit.sh`, `./scripts/test/integration.sh -- -count=1`
+   (live, uncached Testcontainers), and `./scripts/test/contract.sh`
+3. `CGO_ENABLED=1 CC=clang go test -race -count=1 ./...` (zero data races)
+4. `make lint` (`fmt-check`, `gopls-check -severity=hint`, `golangci-lint`,
+   `shellcheck`) and `make nilaway`
+5. `./tasks/scripts/gate-check.sh <GATE>` (`GATE`, default `G4`) and SDD
+   structural validation (`check-tasks.py`)
 
 ### Quality Gate Checks (Coverage Thresholds)
 ```bash
@@ -405,7 +418,8 @@ Ensures task claims, packets, events, error codes, and handlers remain consisten
 | `make test-integration` | Testing | Runs tests against real Testcontainers | Docker running |
 | `make test-contract` | Testing | Runs Pact contract tests | Docker / Pact |
 | `make test-all` | Testing | Runs unit + integration + contract tests | Docker running |
-| `make verify` | CI / Pre-Commit | Full verification (`fmt` + `lint` + `test-race` + `sdd`) | All tools ready |
+| `make verify` | CI / Pre-Commit | Lighter local shortcut (`fmt` + `lint` + `test-race` + `sdd`) | All tools ready |
+| `make verify-all` | CI / Pre-Commit | **Canonical** verification: Docker preflight, all test targets, race, lint, nilaway, gate, SDD | Docker daemon + all tools |
 | `make clean` | Cleanup | Deletes `bin/`, `coverage/`, and temporary files | None |
 
 ---

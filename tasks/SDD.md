@@ -177,15 +177,18 @@ Completion requires all of the following:
 
 1. Every requirement maps to at least one passing test, static check, inspection,
    or explicitly justified manual proof.
-2. The task commands, static analysis checks, and all affected lower-level gate commands pass from a clean
-   checkout:
-   - Code formatting: `gofmt -s -w .` and `goimports -l -w .`.
-   - Strict linting: `make lint` (`golangci-lint run ./...` with 0 issues).
-   - Race-detector tests: `CGO_ENABLED=1 CC=clang go test -v -race ./...` (zero races).
-   - Target gate check: `./tasks/scripts/gate-check.sh <GATE>` (e.g. `G2`).
-   - Repository structural check: `python3 tasks/scripts/check-tasks.py --format --graph --sdd --specs --events --codes`.
-   Record command, commit, environment (including Pixi/CGO toolchain), exit status, and terminal output
-   in `tasks/evidence/<TASK-ID>.md`.
+2. The canonical verification pipeline passes from a clean checkout:
+   - Run exactly `make verify-all` (which executes `scripts/verify/all.sh`). It performs the Docker
+     preflight (`docker info` must show a daemon), `setup.sh --check`, all script-backed test targets
+     (`unit`, uncached `integration`, `contract`), the full `-race -count=1 ./...` suite, `make lint`,
+     `make nilaway`, the target gate (`GATE`, default `G4`), and the repository structural check.
+   - It must exit `0` with zero failures, zero races, and zero lint/nilaway findings; no analyzer may
+     be disabled or finding filtered to make it pass.
+   - Record the command, commit, environment (Pixi/CGO toolchain and Docker daemon version), exit
+     status, and terminal output for each step in `tasks/evidence/<TASK-ID>.md`.
+   - A packet with `**Verification Profile:** canonical` is mechanically checked by `check-tasks.py
+     --sdd`: its evidence MUST include a `## Canonical Verification` table with a `0` exit for every
+     canonical command. Legacy packets without that field are grandfathered.
 3. The reviewer verifies high-risk changes against the task packet rather than
    only reviewing the diff. When the packet requires self or independent review,
    record the outcome in `tasks/reviews/<TASK-ID>.md`, using its template and

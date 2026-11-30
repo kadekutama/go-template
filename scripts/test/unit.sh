@@ -9,15 +9,17 @@ if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
   exit 0
 fi
 
-command -v go >/dev/null 2>&1 || { echo "missing tool: go toolchain (https://go.dev/dl/)" >&2; exit 1; }
-
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT"
 
-# Ensure Pixi toolchain and compiler are on PATH if available
-if [[ -d "${HOME}/.pixi/bin" && ":${PATH}:" != *":${HOME}/.pixi/bin:"* ]]; then
-  export PATH="${HOME}/.pixi/bin:${PATH}"
-fi
+# Ensure workspace Pixi, global Pixi, Go bin, and local bin are on PATH for non-login shells
+for p in "${HOME}/.local/bin" "${GOPATH:-${HOME}/go}/bin" "${PIXI_HOME:-${HOME}/.pixi}/bin" "${ROOT}/.pixi/envs/default/bin"; do
+  if [[ -d "$p" && ":${PATH}:" != *":${p}:"* ]]; then
+    export PATH="${p}:${PATH}"
+  fi
+done
+
+command -v go >/dev/null 2>&1 || { echo "missing tool: go toolchain (https://go.dev/dl/)" >&2; exit 1; }
 
 if [[ -z "${CC:-}" ]]; then
   if command -v clang >/dev/null 2>&1; then

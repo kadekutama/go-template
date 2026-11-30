@@ -83,10 +83,16 @@ Proceed only for the task the owner approved.
    unrelated work. Update the packet first if requirements or behavior must
    change. Add tests from scenario IDs and satisfy the **Required implementation
    checks** below before considering a change ready for review.
-5. Run the packet checks and repository verification required by `AGENTS.md`.
-   Record exact commands, environment, exit status, results, and requirement
-   mapping in `tasks/evidence/<TASK-ID>.md`; keep the handoff resumable and
-   current. Do not claim a check passed unless its result is available.
+5. Run the canonical verification pipeline required by `AGENTS.md`:
+   `make verify-all`. It is the only command that satisfies task completion;
+   do not substitute a hand-picked subset of checks. It runs the Docker
+   preflight, `setup.sh --check`, all script-backed unit/integration/contract
+   targets (integration uncached), the full `-race -count=1 ./...` suite,
+   `make lint`, `make nilaway`, the target gate (`GATE`, default `G4`), and the
+   SDD structural check. Record its exit status and every step's result in
+   `tasks/evidence/<TASK-ID>.md` using the `## Canonical Verification` table;
+   keep the handoff resumable and current. Do not claim a check passed unless
+   its result is available.
 6. Review `tasks/reviews/<TASK-ID>.md` before completion; this is the durable
    shared communication record between implementer and reviewer, not a chat-only
    thread. For each non-terminal finding, verify the packet owns the report path
@@ -270,7 +276,12 @@ command asks) and set `write_file(*)` to Ask so every file write prompts. For
 external files, preserve OpenCode's approval boundary by requiring permission
 before reading; workspace reads should not receive an additional prompt.
 After approval, commands run with host/project access permitted by the selected
-settings, subject to SDD/Git safeguards. Reload/reselect the custom agent after
+settings, subject to SDD/Git safeguards. When running under a sandboxed preset
+(such as **Default**) and a Docker-requiring command (`make verify-all`,
+`make test-integration`, `./tasks/scripts/gate-check.sh G4`/`G5`) fails because
+`docker info` cannot reach a daemon inside the sandbox, immediately retry only
+that Docker-requiring command with `BypassSandbox: true` so Antigravity triggers
+the host-execution approval prompt. Reload/reselect the custom agent after
 changing frontmatter and verify its required tools appear. If a tool is still
 missing or settings cannot provide approval prompts, stop and ask the owner to
 configure the platform; do not claim implementation is complete. Do not claim

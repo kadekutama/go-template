@@ -59,12 +59,16 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-PIXI_BIN="$HOME/.pixi/bin"
+WORKSPACE_PIXI_BIN="$ROOT/.pixi/envs/default/bin"
+PIXI_HOME="${PIXI_HOME:-$HOME/.pixi}"
+PIXI_BIN="$PIXI_HOME/bin"
 
 # 1. Check or install Pixi
 ensure_pixi() {
   if ! command -v pixi >/dev/null 2>&1; then
-    if [[ -x "$PIXI_BIN/pixi" ]]; then
+    if [[ -x "$WORKSPACE_PIXI_BIN/pixi" ]]; then
+      export PATH="$WORKSPACE_PIXI_BIN:$PATH"
+    elif [[ -x "$PIXI_BIN/pixi" ]]; then
       export PATH="$PIXI_BIN:$PATH"
     else
       echo "==> Pixi not found. Installing pixi via official installer..."
@@ -80,51 +84,31 @@ ensure_pixi() {
     fi
   fi
 
-  # Ensure PIXI_BIN is on PATH for the remainder of this script
-  if [[ ":$PATH:" != *":$PIXI_BIN:"* ]]; then
-    export PATH="$PIXI_BIN:$PATH"
-  fi
+  # Ensure workspace and fallback PIXI_BIN are on PATH for the remainder of this script
+  for p in "$PIXI_BIN" "$WORKSPACE_PIXI_BIN"; do
+    if [[ -d "$p" && ":$PATH:" != *":$p:"* ]]; then
+      export PATH="$p:$PATH"
+    fi
+  done
   echo "==> Pixi available: $(command -v pixi) ($(pixi --version 2>/dev/null || echo 'unknown'))"
 }
 
-# Core system toolchains managed via pixi global
-PIXI_PACKAGES=(
-  "go:Go toolchain"
-  "clang:C compiler for CGO and race detector"
-  "clangxx:C++ compiler"
-  "make:GNU Make build tool"
-  "shellcheck:Shell script linter"
-  "docker-cli:Docker CLI"
-  "docker-compose:Docker Compose v2"
-  "kubernetes-client:Kubectl CLI for chaos tests"
-  "k6:Load testing tool for performance tests"
-  "syft:SPDX SBOM generator for releases"
-  "gopls:Go language server"
-  "atlasgo:Atlas migration linter (atlas CLI v1.3.0)"
-)
-
 install_pixi_packages() {
-  echo "==> Ensuring Pixi global packages are installed..."
-  local installed_list
-  installed_list="$(pixi global list 2>/dev/null || true)"
+  echo "==> Installing workspace Pixi toolchain from pixi.toml into $ROOT/.pixi/..."
+  if [[ ! -f "$ROOT/pixi.toml" ]]; then
+    echo "Error: pixi.toml not found at $ROOT/pixi.toml" >&2
+    exit 1
+  fi
 
-  for item in "${PIXI_PACKAGES[@]}"; do
-    pkg="${item%%:*}"
-    desc="${item#*:}"
-    if echo "$installed_list" | grep -qE "^${pkg} "; then
-      echo "  [OK] pixi: $pkg ($desc)"
-    else
-      echo "  -> Installing pixi package: $pkg ($desc)..."
-      # Docker CLI/Compose are hard requirements for integration tests, but a
-      # failed install must not abort the whole toolchain setup: record it and
-      # report actionable guidance at the end (see check_docker).
-      if ! pixi global install "$pkg"; then
-        echo "  [WARN] pixi install failed for: $pkg ($desc)" >&2
-        FAILED_PIXI_PKGS+=("$pkg")
-      fi
-    fi
-  done
-  echo "==> Pixi global packages ready."
+  if ! pixi install --manifest-path "$ROOT/pixi.toml"; then
+    echo "  [WARN] pixi install failed for $ROOT/pixi.toml" >&2
+    FAILED_PIXI_PKGS+=("pixi.toml")
+  fi
+
+  if [[ -d "$WORKSPACE_PIXI_BIN" && ":$PATH:" != *":$WORKSPACE_PIXI_BIN:"* ]]; then
+    export PATH="$WORKSPACE_PIXI_BIN:$PATH"
+  fi
+  echo "==> Workspace Pixi packages ready ($WORKSPACE_PIXI_BIN)."
 }
 
 # check_docker verifies the Docker *client* binaries and, separately, daemon
@@ -137,7 +121,9 @@ check_docker() {
   local ok=true
 
   for b in docker docker-compose; do
-    if command -v "$b" >/dev/null 2>&1; then
+    if [[ -x "$WORKSPACE_PIXI_BIN/$b" ]]; then
+      echo "  [OK]      $b ($WORKSPACE_PIXI_BIN/$b)"
+    elif command -v "$b" >/dev/null 2>&1; then
       echo "  [OK]      $b ($(command -v "$b"))"
     elif [[ -x "$PIXI_BIN/$b" ]]; then
       echo "  [OK]      $b ($PIXI_BIN/$b)"
@@ -201,19 +187,27 @@ get_gobin() {
 }
 
 install_go_tools() {
-  local gobin
+  local gobin target_bin
   gobin="$(get_gobin)"
-  echo "==> Installing Go CLI tools into $gobin..."
-  mkdir -p "$gobin"
+  if [[ -d "$WORKSPACE_PIXI_BIN" && -w "$WORKSPACE_PIXI_BIN" ]]; then
+    target_bin="$WORKSPACE_PIXI_BIN"
+  else
+    target_bin="$gobin"
+    mkdir -p "$target_bin"
+  fi
+  echo "==> Installing Go CLI tools into $target_bin..."
 
   for item in "${GO_TOOLS[@]}"; do
     bin="${item%%:*}"
     pkg="${item#*:}"
     echo "  -> Installing $bin ($pkg)..."
-    go install "$pkg"
+    CGO_ENABLED=0 GOBIN="$target_bin" go install "$pkg"
 
-    if [[ -d "$PIXI_BIN" && -w "$PIXI_BIN" && -f "$gobin/$bin" ]]; then
-      ln -sf "$gobin/$bin" "$PIXI_BIN/$bin"
+    if [[ "$target_bin" != "$gobin" && -d "$gobin" && -w "$gobin" && -f "$target_bin/$bin" ]]; then
+      ln -sf "$target_bin/$bin" "$gobin/$bin"
+    fi
+    if [[ -d "$PIXI_BIN" && -w "$PIXI_BIN" && -f "$target_bin/$bin" ]]; then
+      ln -sf "$target_bin/$bin" "$PIXI_BIN/$bin"
     fi
   done
   echo "==> Go CLI tools installed successfully."
@@ -233,10 +227,12 @@ check_status() {
   fi
   echo ""
 
-  echo "--- Toolchains & System Dependencies (Pixi-managed) ---"
-  local check_bins=("go" "clang" "clang++" "make" "shellcheck" "kubectl" "k6" "syft" "gopls" "atlas" "goose")
+  echo "--- Toolchains & System Dependencies (Workspace Pixi-managed) ---"
+  local check_bins=("go" "clang" "clang++" "make" "shellcheck" "kubectl" "k6" "syft" "gopls" "atlas" "dot" "goose")
   for b in "${check_bins[@]}"; do
-    if command -v "$b" >/dev/null 2>&1; then
+    if [[ -x "$WORKSPACE_PIXI_BIN/$b" ]]; then
+      echo "  [OK]      $b ($WORKSPACE_PIXI_BIN/$b)"
+    elif command -v "$b" >/dev/null 2>&1; then
       loc="$(command -v "$b")"
       echo "  [OK]      $b ($loc)"
     elif [[ -x "$PIXI_BIN/$b" ]]; then
@@ -255,11 +251,15 @@ check_status() {
   for item in "${GO_TOOLS[@]}"; do
     bin="${item%%:*}"
     pkg="${item#*:}"
-    if command -v "$bin" >/dev/null 2>&1; then
+    if [[ -x "$WORKSPACE_PIXI_BIN/$bin" ]]; then
+      echo "  [OK]      $bin ($WORKSPACE_PIXI_BIN/$bin)"
+    elif command -v "$bin" >/dev/null 2>&1; then
       loc="$(command -v "$bin")"
       echo "  [OK]      $bin ($loc)"
     elif [[ -x "$gobin/$bin" ]]; then
       echo "  [OK]      $bin ($gobin/$bin)"
+    elif [[ -x "$PIXI_BIN/$bin" ]]; then
+      echo "  [OK]      $bin ($PIXI_BIN/$bin)"
     else
       echo "  [MISSING] $bin (install with: go install $pkg)"
     fi

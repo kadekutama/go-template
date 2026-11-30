@@ -1,0 +1,6 @@
+01,FEDERAL RESERVE,BANK-ONE,1,260901,0000,USD,2/
+16,ACCT-01,195,250.00,,,pst-bai2-credit-01,/
+88,continued text/
+16,ACCT-01,495,75.00,,,pst-bai2-debit-01,/
+49,325.00,4,1/
+99,325.00,1,6/

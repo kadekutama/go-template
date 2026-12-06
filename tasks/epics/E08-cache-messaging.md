@@ -1,7 +1,7 @@
 # Epic E08: Cache + Messaging Adapters
 
 **Status:** completed
-**Story Points:** 24
+**Story Points:** 25
 **Phase:** 5 (parallel with E09, E10, E07.1)
 **Dependencies:** E06 (ports), E07.1 (distributed persistence), E05-T03 (key/subject conventions)
 **SDD Gate:** G4
@@ -183,6 +183,24 @@ verifies it, but no task built it. Token bucket per SPEC §9.4, atomic via Lua.
 **Story Points:** 3
 **Depends On:** E08-T01
 **Related Docs:** `SPEC.md §9.4`, `docs/api-contracts.md §2, §12`, `docs/fintech-ledger-features.md §10`
+**SDD Gate:** G4
+
+---
+
+### E08-T08: Stabilize the lock renewal test
+**Status:** completed
+**Background:** A scheduler-sensitive assertion failed the E17-T05 canonical baseline.
+**Files:**
+- Modify: `internal/infrastructure/lock/redlock_test.go` (`TestWithLockLifecycle` only).
+**Steps:**
+1. Synchronize with repeated refreshes instead of sleeping in the test.
+2. Verify repeated race runs, a missing-refresh failure, and the canonical baseline.
+**Acceptance Criteria:**
+- [x] The test detects missing refreshes without timing-dependent success.
+- [x] No production behavior changes; canonical verification and review pass.
+**Story Points:** 1
+**Depends On:** E08-T02
+**Related Docs:** `tasks/specs/E08-T08.md`, `tasks/evidence/E17-T05.md`
 **SDD Gate:** G4
 
 ## Acceptance Criteria

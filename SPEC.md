@@ -3,7 +3,7 @@
 **Version:** 1.1.1  
 **Status:** Planning — audited, correctness contract added  
 **Last Updated:** 2026-09-13  
-**Go Version:** 1.27.3 (current stable patch; owner ruled latest-Go on 2026-10-13)
+**Go Version:** 1.27.4 (current stable patch; owner ruled latest-Go on 2026-10-13)
 
 ---
 
@@ -64,42 +64,42 @@ decisions on 2026-09-13; ADR-011 remains proposed pending benchmark evidence.
 The versions below are reproducible target pins, not a promise that every
 dependency is the newest release. E00/E01 resolve them in `go.mod` and the
 compose manifests, run vulnerability checks, and record any upgrade in an ADR
-or dependency-update PR. Go 1.27.3 is the current stable patch release (owner ruled latest-Go on 2026-10-13; was 1.27.1 at audit date).
+or dependency-update PR. Go 1.27.4 is the current stable patch release (owner ruled latest-Go on 2026-10-13; was 1.27.1 at audit date).
 
 | Category | Technology | Version | Notes |
 |----------|------------|---------|-------|
-| **Language** | Go | 1.27.3 | Latest stable |
+| **Language** | Go | 1.27.4 | Latest stable |
 | **DI Framework** | fx (Uber) | v1.24.0 | Runtime DI with lifecycle, `fx.ValidateApp` & `fxtest` graph verification (ADR-026) |
 | **Pure Collection Helpers** | samber/lo | v1.53.0 | Pure generic slice/map/tuple combinators (ADR-026; `lo/parallel`, `lo/mutable`, `lo/it` denied by `depguard`; `lo.Attempt*`/`lo.Async*`/`lo.Transaction*`/`lo.Must*` and `lo` channel/goroutine helpers banned by `forbidigo`) |
 | **Static Nil Verifier** | uber-go/nilaway | latest | Inter-procedural compile-time nilness static analyzer; installed via `@latest` like the other developer CLI tools, run inside `make lint` and CI over `./internal/... ./pkg/... ./cmd/...` with `-test=false` (ADR-026) |
-| **HTTP Router** | Echo | v5.4.0 | High performance, middleware (v4 EOL 2026-12-31) |
-| **gRPC** | grpc-go | v1.66.0 | Protobuf v1.34.0+ |
-| **GraphQL** | gqlgen | v0.17.94 | Schema-first, codegen |
-| **Database** | PostgreSQL + Citus | 18.6 / 14.0 | Citus horizontal tenant sharding (ADR-013), GORM v2 (v1.31.2) |
+| **HTTP Router** | Echo | v5.4.7 | High performance, middleware (v4 EOL 2026-12-31) |
+| **gRPC** | grpc-go | v1.85.0 | Protobuf v1.34.0+ |
+| **GraphQL** | gqlgen | v0.17.98 | Schema-first, codegen |
+| **Database** | PostgreSQL + Citus | 18.6 / 14.2.0 | Citus horizontal tenant sharding (ADR-013), GORM v2 (v1.31.2) |
 | **Database HA** | Patroni / CloudNativePG | v4.1.5 / v1.30.0 | Patroni for bare-metal/VMs, CNPG for K8s (ADR-013) |
-| **Coordination / DCS**| etcd | v3.7.2 | Patroni DCS, gRPC config stream, leader election (ADR-017) |
-| **Migration & Linting** | Goose + Atlas | v3.29.0 / v1.3.0 | Goose v3 embed/runtime + Atlas CI safety linter + UTC timestamps (ADR-018) |
-| **Cache L1** | Otter | v2.3.0 | Adaptive W-TinyLFU, Go generics, per-key TTL; supersedes Ristretto (ADR-015) |
-| **Cache L2** | Valkey | 9.1.2 | go-redis v9.23.0 (Sentinel & Cluster HA modes) |
-| **Messaging (Log)** | Redpanda | v26.2 | Kafka API, Raft-native, durable financial event log (ADR-014) |
-| **Messaging (Edge)**| NATS Core | v2.14.6 | In-memory real-time WebSocket push & microsecond RPC (ADR-014) |
+| **Coordination / DCS**| etcd | v3.7.4 | Patroni DCS, gRPC config stream, leader election (ADR-017) |
+| **Migration & Linting** | Goose + Atlas | v3.30.2 / v1.4.0 | Goose v3 embed/runtime + Atlas CI safety linter + UTC timestamps (ADR-018) |
+| **Cache L1** | Otter | v2.4.0 | Adaptive W-TinyLFU, Go generics, per-key TTL; supersedes Ristretto (ADR-015) |
+| **Cache L2** | Valkey | 9.1.2 | go-redis v9.24.1 (Sentinel & Cluster HA modes) |
+| **Messaging (Log)** | Redpanda | v26.3.1 | Kafka API, Raft-native, durable financial event log (ADR-014) |
+| **Messaging (Edge)**| NATS Core | v2.15.3 | In-memory real-time WebSocket push & microsecond RPC (ADR-014) |
 | **Auth JWT** | golang-jwt | v5.3.1 | RS256 asymmetric |
-| **OAuth2** | golang.org/x/oauth2 | v0.36.0 | Transport is stdlib-only (no SDK types at the port per E09-T02-R04); SDK retained as blank import only |
+| **OAuth2** | golang.org/x/oauth2 | v0.38.0 | Transport is stdlib-only (no SDK types at the port per E09-T02-R04); SDK retained as blank import only |
 | **RBAC** | Casbin | v3.11.0 | ABAC/RBAC hybrid |
-| **Feature Flags** | OpenFeature + Unleash | v1.17.2 / v6.5.1 | go-sdk + official SDK; etcd dynamic overrides |
+| **Feature Flags** | OpenFeature + Unleash | v1.20.0 / v6.5.1 | go-sdk + official SDK; etcd dynamic overrides |
 | **Secrets / Crypto** | OpenBao | v2.6.2 | Dynamic DB credentials & Transit encryption; supersedes Bitwarden (ADR-016) |
 | **Circuit Breaker** | gobreaker/v2 | v2.4.0 | Sony |
 | **Tracing** | OpenTelemetry | v1.47.0 | Jaeger, Prometheus, OTLP |
-| **Continuous Profiling** | Pyroscope + OTel Profiling | v2.4.0 / v1.4.3 / v0.7.0 | `grafana/pyroscope:2.4.0` server, `pyroscope-go` v1.4.3, `otel-profiling-go` v0.7.0 span correlation (ADR-027) |
-| **Diagnostics & PGO** | google/pprof | v0.0.0-20261014150452-c3b4e57cab2c | Loopback-only `net/http/pprof` (`127.0.0.1:6060`), `pprof` CLI + `graphviz`, Go 1.27 PGO (ADR-027) |
+| **Continuous Profiling** | Pyroscope + OTel Profiling | v2.4.0 / v1.5.0 / v0.7.0 | `grafana/pyroscope:2.4.0` server, `pyroscope-go` v1.5.0, `otel-profiling-go` v0.7.0 span correlation (ADR-027) |
+| **Diagnostics & PGO** | google/pprof | v0.0.0-20261016150608-1facf8f91b50 | Loopback-only `net/http/pprof` (`127.0.0.1:6060`), `pprof` CLI + `graphviz`, Go 1.27 PGO (ADR-027) |
 | **Logging** | zerolog + lumberjack | v1.35.1 / v2.2.1 | JSON, structured, leveled; port in `shared/kernel/log` (ADR-012); local stdout and rotated server files (ADR-028) |
-| **Validation** | validator | v10.22.0 | Struct tags |
-| **JSON** | `pkg/jsonparser` wrapper | Sonic v1.15.4 default (ADR-012); stdlib fallback | One codec seam; benchmark recorded in E01-T07 evidence |
+| **Validation** | validator | v10.30.6 | Struct tags |
+| **JSON** | `pkg/jsonparser` wrapper | Sonic v1.15.5 default (ADR-012); stdlib fallback | One codec seam; benchmark recorded in E01-T07 evidence |
 | **i18n** | go-i18n | v2.7.0 | YAML locale files |
-| **Scheduler** | gocron/v2 | v2.22.0 | etcd / Valkey Redlock distributed |
-| **Scheduler UI** | gocron-ui | v0.3.0 | Internal read-only dashboard (disabled by default) |
-| **Concurrency** | golang.org/x/sync | v0.24.0 | singleflight coalescing (direct) |
-| **Config** | koanf | v2.3.8 | Multi-source, validation, etcd watcher |
+| **Scheduler** | gocron/v2 | v2.23.2 | etcd / Valkey Redlock distributed |
+| **Scheduler UI** | gocron-ui | v0.4.0 | Internal read-only dashboard (disabled by default) |
+| **Concurrency** | golang.org/x/sync | v0.25.0 | singleflight coalescing (direct) |
+| **Config** | koanf | v2.4.1 | Multi-source, validation, etcd watcher |
 | **Testing** | testify, testcontainers, mockery | Pinned in `go.mod` at bootstrap | Unit, integration, contract |
 | **API Gateway** | Traefik | v3.2.0 | Docker labels, auto-TLS |
 | **Observability Stack** | Prometheus, Grafana, Loki, Tempo, Pyroscope | Pinned image tags at bootstrap | Full LGTM + Profiling target (Prom 3.14.0, Grafana 13.0, Loki 3.7.7, Tempo 2.9.4, Pyroscope 2.4.0) |
@@ -511,9 +511,9 @@ type Config struct {
 
 ### 7.2 Database (PostgreSQL + Citus + GORM)
 - **ORM**: GORM v2 with interfaces
-- **Horizontal Sharding**: Citus 14.0 sharding on `tenant_id` (`create_distributed_table` on accounts, entries, postings, holds, outbox_facts, idempotency_keys; `create_reference_table` on currencies). See ADR-013.
-- **High Availability**: Patroni v4.1.5 + etcd v3.7.0 (bare-metal/compose) or CloudNativePG v1.30.0 (Kubernetes). See ADR-013.
-- **Migrations**: Pressly Goose v3 (v3.29.0; embedded FS + CLI, preserved 1..4 baseline versions + 14-digit UTC timestamps `YYYYMMDDHHMMSS_<name>.sql` for new migrations, out-of-order execution `-allow-missing`, one-time ledger bootstrap from `schema_migrations` to `goose_db_version`, Up/Down reversible, `-- +goose NO TRANSACTION` at top of file for Citus sharding and concurrent indexing, pure-compute programmatic `.go` migrations with service backfills deferred to E14 jobs) + Ariga Atlas CLI (v1.3.0; `atlas.sum` Merkle tree integrity validation + pre-deployment ephemeral container safety linting `atlas migrate lint`). Supersedes the bespoke stdlib runner and `golang-migrate` CLI to eliminate merge conflicts, lock contention, and silent DDL table lockouts. See ADR-018 and `docs/infrastructure/README.md §12`.
+- **Horizontal Sharding**: Citus 14.2.0 sharding on `tenant_id` (`create_distributed_table` on accounts, entries, postings, holds, outbox_facts, idempotency_keys; `create_reference_table` on currencies). See ADR-013.
+- **High Availability**: Patroni v4.1.5 + etcd v3.7.4 (bare-metal/compose) or CloudNativePG v1.30.0 (Kubernetes). See ADR-013.
+- **Migrations**: Pressly Goose v3 (v3.30.2; embedded FS + CLI, preserved 1..4 baseline versions + 14-digit UTC timestamps `YYYYMMDDHHMMSS_<name>.sql` for new migrations, out-of-order execution `-allow-missing`, one-time ledger bootstrap from `schema_migrations` to `goose_db_version`, Up/Down reversible, `-- +goose NO TRANSACTION` at top of file for Citus sharding and concurrent indexing, pure-compute programmatic `.go` migrations with service backfills deferred to E14 jobs) + Ariga Atlas CLI (v1.4.0; `atlas.sum` Merkle tree integrity validation + pre-deployment ephemeral container safety linting `atlas migrate lint`). Supersedes the bespoke stdlib runner and `golang-migrate` CLI to eliminate merge conflicts, lock contention, and silent DDL table lockouts. See ADR-018 and `docs/infrastructure/README.md §12`.
 - **Connection Pool**: Native Go `database/sql` with `jackc/pgx/v5/stdlib` pool (configurable max_open, max_idle, max_lifetime; Citus coordinator manages worker connections directly)
 - **Ledger write path**: explicit, reviewable SQL transaction or stored procedure;
   database-enforced per-currency balance, immutability, tenant/ledger scope,
@@ -555,8 +555,8 @@ const (
     SubjectBalanceChanged  = "ledger.%s.account.balance.changed.v1"
 )
 ```
-- **Durable Event Log (Redpanda v26.2)**: System-of-record event stream, outbox relay, sagas, audit, CDC, Flink integration (ADR-014)
-- **Real-Time Edge Mesh (NATS Core v2.14.6)**: Pure in-memory pub/sub (<5µs) for active WebSockets and live UI updates (ADR-014)
+- **Durable Event Log (Redpanda v26.3.1)**: System-of-record event stream, outbox relay, sagas, audit, CDC, Flink integration (ADR-014)
+- **Real-Time Edge Mesh (NATS Core v2.15.3)**: Pure in-memory pub/sub (<5µs) for active WebSockets and live UI updates (ADR-014)
 - **Publisher**: Outbox relay publishing to Redpanda with real-time bridge to NATS Core
 - **Consumer**: Separate `cmd/consumer/` binary (scales via Redpanda consumer groups)
 - **Dead Letter**: Automatic DLQ with exponential backoff retry policy
@@ -564,7 +564,7 @@ const (
 ### 7.6 Feature Flags (OpenFeature + Unleash)
 ```go
 // Provider: github.com/open-feature/go-sdk-contrib/providers/unleash
-// Dynamic Overrides: etcd v3.7.0 gRPC streaming watcher (ADR-017)
+// Dynamic Overrides: etcd v3.7.4 gRPC streaming watcher (ADR-017)
 // Evaluation context: user_id, tenant_id, custom attributes
 ```
 
@@ -603,7 +603,7 @@ type Breaker interface {
 - **Tracing**: OpenTelemetry → Jaeger/Tempo
 - **Metrics**: Prometheus (RED + USE)
 - **Logging**: zerolog JSON + correlation ID (ADR-012; port unchanged); local stdout, server rotating JSON-lines files with an external log-processor handoff (ADR-028)
-- **Continuous Profiling**: Pyroscope (`pyroscope-go` v1.4.3) with `otel-profiling-go` v0.7.0 span correlation, disabled by default (`observability.profiling.enabled: false`); Pyroscope server stack in §12.4 (ADR-027)
+- **Continuous Profiling**: Pyroscope (`pyroscope-go` v1.5.0) with `otel-profiling-go` v0.7.0 span correlation, disabled by default (`observability.profiling.enabled: false`); Pyroscope server stack in §12.4 (ADR-027)
 - **Health**: Liveness/Readiness/Startup probes
 
 ### 7.10 Third-Party Abstractions (Ports)
@@ -618,17 +618,17 @@ can be swapped without touching business logic (dependency inversion):
 | **Metrics** | `Meter` (`shared/kernel/observability`) | OTel + Prometheus adapter | StatsD, Datadog |
 | **Database** | Intent-specific repository/unit-of-work ports (`domain`/`application`) | GORM + PostgreSQL/Citus adapter (ADR-013) | sqlx, sqlc, Ent, CockroachDB |
 | **Database HA**| `HAManager` (`infrastructure`) | Patroni / CloudNativePG (ADR-013) | AWS RDS Multi-AZ, Azure HA |
-| **Coordination**| `Coordinator` (`infrastructure`) | etcd v3.7.0 client adapter (ADR-017) | Consul, ZooKeeper |
+| **Coordination**| `Coordinator` (`infrastructure`) | etcd v3.7.4 client adapter (ADR-017) | Consul, ZooKeeper |
 | **Cache** | `Cache` (`application/port`) | Otter (L1, ADR-015) + Valkey (L2) | Memcached, Dragonfly, in-memory only |
 | **Rate limiting** | `RateLimiter` (`application/port`) | Valkey token bucket adapter | In-memory/test implementation |
-| **Messaging (Log)** | `EventPublisher` / `EventConsumer` (`application/port`) | Redpanda v26.2 (Kafka API, ADR-014) | Kafka, Pulsar |
-| **Messaging (Edge)**| `NotificationPublisher` (`application/port`) | NATS Core v2.14.6 (In-memory, ADR-014) | Valkey Pub/Sub, WebSockets |
+| **Messaging (Log)** | `EventPublisher` / `EventConsumer` (`application/port`) | Redpanda v26.3.1 (Kafka API, ADR-014) | Kafka, Pulsar |
+| **Messaging (Edge)**| `NotificationPublisher` (`application/port`) | NATS Core v2.15.3 (In-memory, ADR-014) | Valkey Pub/Sub, WebSockets |
 | **Secrets & EaaS**| `SecretManager` / `Encrypter` (`application/port`) | OpenBao v2.6.2 adapter (ADR-016) | HashiCorp Vault, AWS/GCP Secret Manager |
 | **Feature Flags** | `FlagClient` (`application/port`) | OpenFeature + Unleash adapter (etcd dynamic override) | LaunchDarkly, Flipt, Redis provider |
 | **Resilience** | `Breaker`/`RetryPolicy` (`shared/kernel/resilience`) | gobreaker + bounded retry adapter | Hystrix-style or provider-native adapter |
 | **Clock** | `Clock` (`shared/kernel`) | System clock | Fixed clock (tests) |
 | **ID Generation** | `IDGenerator` (`shared/kernel`) | UUIDv7 (`google/uuid`; ADR-012) | ULID, KSUID, Snowflake |
-| **JSON** | `jsonparser` (`pkg/jsonparser`) | Sonic v1.15.4 default (ADR-012); stdlib fallback | Codec only ever behind the wrapper; benchmark recorded |
+| **JSON** | `jsonparser` (`pkg/jsonparser`) | Sonic v1.15.5 default (ADR-012); stdlib fallback | Codec only ever behind the wrapper; benchmark recorded |
 
 **Rules:**
 - Domain and application layers import **only** the port, never the adapter package.
@@ -658,15 +658,15 @@ can be swapped without touching business logic (dependency inversion):
 - **DataLoader**: N+1 prevention
 
 ### 8.4 Cron (Distributed Scheduler)
-- **Framework**: gocron/v2 v2.22.0
-- **Leader Election & Coordination**: Primary single-writer leader election via etcd v3.7.2 (`concurrency.NewElection` / lease renewal; ADR-017) with Valkey 9.1.2 Redlock (go-redis v9.23.0) as fallback coordination lock
+- **Framework**: gocron/v2 v2.23.2
+- **Leader Election & Coordination**: Primary single-writer leader election via etcd v3.7.4 (`concurrency.NewElection` / lease renewal; ADR-017) with Valkey 9.1.2 Redlock (go-redis v9.24.1) as fallback coordination lock
 - **Jobs**: Leader coordination plus a durable unique run key; at-least-once
   invocation, idempotent effects, fencing/lease checks, and automatic failover
 
 ### 8.5 Consumer (Dual-Broker Workers: Redpanda + NATS Core)
 - **Separate Binary**: `cmd/consumer` independently deployable and horizontally scalable
-- **Durable Stream Processing**: Redpanda v26.2 consumer groups (Kafka API) for Transactional Outbox relay, accounting replay, webhook dispatching, analytics, and audit log processing (ADR-014)
-- **Real-Time Edge Processing**: NATS Core v2.14.6 queue groups for ephemeral edge fanout, real-time push, and low-latency cache invalidation signals (ADR-014)
+- **Durable Stream Processing**: Redpanda v26.3.1 consumer groups (Kafka API) for Transactional Outbox relay, accounting replay, webhook dispatching, analytics, and audit log processing (ADR-014)
+- **Real-Time Edge Processing**: NATS Core v2.15.3 queue groups for ephemeral edge fanout, real-time push, and low-latency cache invalidation signals (ADR-014)
 - **DLQ & Poison Handling**: Max delivery limits with dead-letter queue routing and replay operations
 
 ---
@@ -1277,12 +1277,12 @@ so PAN and sensitive authentication data never enter the ledger service.
 | Distributed trace sampling | Always / Probabilistic | Probabilistic (10%) |
 | Log sampling in prod | None / Tail / Adaptive | Tail (ERROR always, WARN sampled) |
 | Balance materialization | On-demand / immutable checkpoints / derived projection | Benchmark and owner approval required (ADR-011) |
-| Database sharding & scale-out | Citus / CockroachDB / Vitess | Citus 14.0 distributed tables partitioned by `tenant_id` / `account_id`, keeping standard PostgreSQL & GORM compatibility (ADR-013) |
+| Database sharding & scale-out | Citus / CockroachDB / Vitess | Citus 14.2.0 distributed tables partitioned by `tenant_id` / `account_id`, keeping standard PostgreSQL & GORM compatibility (ADR-013) |
 | Database High Availability | Patroni vs CloudNativePG | Dual deployment profiles: Patroni v4.1.5 + etcd for bare-metal/VMs; CloudNativePG v1.30.0 for Kubernetes (ADR-013) |
-| Messaging architecture | Single broker vs Dual broker | Dual broker: Redpanda v26.2 (Kafka API) for durable, audit-grade event stream; NATS Server v2.14.6 Core for low-latency WebSocket push (ADR-014) |
-| In-Memory L1 cache | Ristretto vs Otter vs BigCache | Otter v2.3.0 with adaptive W-TinyLFU eviction, zero-alloc Go generics, and per-key TTL (ADR-015) |
+| Messaging architecture | Single broker vs Dual broker | Dual broker: Redpanda v26.3.1 (Kafka API) for durable, audit-grade event stream; NATS Server v2.15.3 Core for low-latency WebSocket push (ADR-014) |
+| In-Memory L1 cache | Ristretto vs Otter vs BigCache | Otter v2.4.0 with adaptive W-TinyLFU eviction, zero-alloc Go generics, and per-key TTL (ADR-015) |
 | Secrets & Tokenization | Bitwarden vs OpenBao vs HashiCorp Vault | OpenBao v2.6.2 (MPL-2.0) with dynamic DB credentials and Transit Secret Engine for field-level encryption / tokenization (ADR-016) |
-| Distributed coordination | Consul vs etcd | etcd v3.7.0 for Patroni DCS, gRPC streaming configuration watchers, and distributed worker leader election (ADR-017) |
+| Distributed coordination | Consul vs etcd | etcd v3.7.4 for Patroni DCS, gRPC streaming configuration watchers, and distributed worker leader election (ADR-017) |
 | Database migrations & linting | golang-migrate vs Goose + Atlas | Pressly Goose v3 for embedded runtime + Ariga Atlas CLI for CI safety linting + 14-digit UTC timestamps (ADR-018) |
 
 ---

@@ -83,7 +83,7 @@ harnesses; they are not a list of selectable OpenCode profile files.
 
 ### 3. Database Engineering
 - **Focus**: `internal/infrastructure/database/`, `internal/infrastructure/cache/`
-- **Tasks**: PostgreSQL & Citus 14.0 (GORM), Migrations (Goose v3 + Atlas), Valkey Cluster, Otter L1 Cache, Hybrid Cache
+- **Tasks**: PostgreSQL & Citus 14.2.0 (GORM), Migrations (Goose v3 + Atlas), Valkey Cluster, Otter L1 Cache, Hybrid Cache
 - **Rules**: 
   - Repository interfaces in domain, implementations in infrastructure
   - Migrations embedded, Up/Down reversible
@@ -133,7 +133,7 @@ The audit and open risks are recorded in `docs/repository-audit.md`.
   and each specialist owns docs/ADRs for its changes.
 
 ### Code Standards
-- **Go Version**: 1.27.3 (owner ruled latest-Go on 2026-10-13; pin in `go.mod` and CI)
+- **Go Version**: 1.27.4 (owner ruled latest-Go on 2026-10-13; patch refreshed 2026-11-30; pin in `go.mod` and CI)
 - **Linting**: `golangci-lint` strict mode (`.golangci.yml`); keep the complete
   `modernize` suite enabled. `make lint` also requests Hint-level diagnostics
   from `gopls`, including modernization suggestions; do not disable analyzers to
@@ -147,7 +147,7 @@ The audit and open risks are recorded in `docs/repository-audit.md`.
   encoding/json-compatible and may use Sonic only when benchmark evidence
   justifies it (never import jsoniter or a codec directly from domain code)
 - **Cache**: Valkey 9.1.2 (OSS fork of Redis) instead of Redis
-- **Continuous Profiling & Diagnostics**: `internal/infrastructure/profiling/` integrates `github.com/grafana/pyroscope-go` (`v1.4.3`) and `github.com/grafana/otel-profiling-go` (`v0.7.0`) with `grafana/pyroscope:2.4.0` ([ADR-027](docs/architecture/ADR-027-continuous-profiling-pyroscope-pprof.md)). On-demand `net/http/pprof` endpoints must bind strictly to loopback (`127.0.0.1:6060`) and never mount on public Echo/Traefik routers. Offline profile analysis and Go 1.27 PGO use `github.com/google/pprof` (`v0.0.0-20261014150452-c3b4e57cab2c`) + `graphviz`.
+- **Continuous Profiling & Diagnostics**: `internal/infrastructure/profiling/` integrates `github.com/grafana/pyroscope-go` (`v1.5.0`) and `github.com/grafana/otel-profiling-go` (`v0.7.0`) with `grafana/pyroscope:2.4.0` ([ADR-027](docs/architecture/ADR-027-continuous-profiling-pyroscope-pprof.md)). On-demand `net/http/pprof` endpoints must bind strictly to loopback (`127.0.0.1:6060`) and never mount on public Echo/Traefik routers. Offline profile analysis and Go 1.27 PGO use `github.com/google/pprof` (`v0.0.0-20261016150608-1facf8f91b50`) + `graphviz`.
 - **SMTP Testing**: maildev instead of MailHog
 
 ### Architecture Compliance

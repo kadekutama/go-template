@@ -1,7 +1,7 @@
 # Go Implementation Conventions
 
 **Status:** Normative implementation guidance  
-**Baseline:** Go 1.27.3, pinned by `go.mod` and the CI toolchain
+**Baseline:** Go 1.27.4, pinned by `go.mod` and the CI toolchain
 
 This document turns the architectural intent in `SPEC.md` into rules an agent
 can check while implementing. It supplements, but does not replace, the Go
@@ -145,7 +145,7 @@ Per [ADR-026](../architecture/ADR-026-samber-lo-pure-collection-helpers.md):
 ## Continuous profiling & diagnostics (`pyroscope-go` & `google/pprof`, ADR-027)
 
 Per [ADR-027](../architecture/ADR-027-continuous-profiling-pyroscope-pprof.md):
-- Continuous profiling is encapsulated in `internal/infrastructure/profiling/` (`github.com/grafana/pyroscope-go` `v1.4.3` + `github.com/grafana/otel-profiling-go` `v0.7.0`) and controlled via `config.yaml` (`profiling.enabled: false` by default).
+- Continuous profiling is encapsulated in `internal/infrastructure/profiling/` (`github.com/grafana/pyroscope-go` `v1.5.0` + `github.com/grafana/otel-profiling-go` `v0.7.0`) and controlled via `config.yaml` (`profiling.enabled: false` by default).
 - When `profiling.otel_span_profiling: true`, the OpenTelemetry `TracerProvider` is wrapped with `otelpyroscope.NewTracerProvider` so spans automatically attach `pyroscope.profile.id` for Trace-to-Profile drill-down in Grafana.
 - **Security invariant:** Never register `net/http/pprof` handlers on public Echo (`pkg/httpserver`) or Traefik ingress routers. On-demand `pprof` endpoints may only bind to a dedicated loopback server (`127.0.0.1:6060`) when `profiling.pprof_http.enabled: true`.
 - Never attach high-cardinality or PII labels (`tenant_id`, `account_id`, `user_id`, `request_id`) to `pyroscope.Config.Tags` or `pprof.Labels`; use only static low-cardinality deployment tags (`service`, `env`, `version`, `region`).

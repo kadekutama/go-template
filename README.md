@@ -1,6 +1,6 @@
 # Go Clean Architecture Template
 
-[![Go Version](https://img.shields.io/badge/Go-1.27.3-00ADD8?logo=go)](https://go.dev/)
+[![Go Version](https://img.shields.io/badge/Go-1.27.4-00ADD8?logo=go)](https://go.dev/)
 [![Architecture](https://img.shields.io/badge/Architecture-Clean%20%2B%20DDD%20%2B%20SDD-blue)](SPEC.md)
 
 A planning-stage, AI-friendly specification for a Go template implementing
@@ -57,8 +57,9 @@ cd go-template
 # Bootstrap environment, toolchains, and dependencies
 make setup   # or ./scripts/dev/setup.sh
 
-# Start all dependencies (Postgres, Valkey, NATS, Unleash, Traefik, LGTM stack)
+# Start local Citus/Patroni and its etcd quorum (the default Compose group)
 make dev-up
+# Optional local messaging groups: STACK=nats or STACK=redpanda
 
 # Run database migrations
 make migrate-up
@@ -77,26 +78,26 @@ make test-all
 
 These are reproducible target pins, not a blanket “latest” claim. E00/E01
 resolve and verify them in `go.mod` and the container manifests; automated
-dependency updates must keep the files and evidence synchronized. Go 1.27.3 is
+dependency updates must keep the files and evidence synchronized. Go 1.27.4 is
 the current stable patch baseline for this audit date.
 
 | Category | Technology |
 |----------|------------|
-| **Language** | Go 1.27.3 |
+| **Language** | Go 1.27.4 |
 | **DI** | fx (Uber) v1.24.0 |
-| **HTTP** | Echo v5.3.1 |
-| **gRPC** | grpc-go v1.66.0 |
-| **GraphQL** | gqlgen v0.17.94 |
-| **Database & Sharding** | PostgreSQL 18.x + Citus 14.0 + GORM v1.31.2 |
-| **Database Migrations & Safety** | Pressly Goose v3.29.0 (runtime) + Ariga Atlas v1.3.0 (CI linter) (ADR-018) |
+| **HTTP** | Echo v5.4.7 |
+| **gRPC** | grpc-go v1.85.0 |
+| **GraphQL** | gqlgen v0.17.98 |
+| **Database & Sharding** | PostgreSQL 18.x + Citus 14.2.0 + GORM v1.31.2 |
+| **Database Migrations & Safety** | Pressly Goose v3.30.2 (runtime) + Ariga Atlas v1.4.0 (CI linter) (ADR-018) |
 | **High Availability** | Patroni v4.1.5 (Bare-metal/VM) / CloudNativePG v1.30.0 (K8s) |
-| **Distributed Coordination**| etcd v3.7.0 (3-node Raft DCS & config streaming) |
-| **Cache** | Otter v2.3.0 (L1 W-TinyLFU) + Valkey 9.1.2 Cluster (L2) |
-| **Messaging & Streaming** | Redpanda v26.2 (Kafka API Log) + NATS Core 2.14.6 (Edge Fanout) |
+| **Distributed Coordination**| etcd v3.7.4 (3-node Raft DCS & config streaming) |
+| **Cache** | Otter v2.4.0 (L1 W-TinyLFU) + Valkey 9.1.2 Cluster (L2) |
+| **Messaging & Streaming** | Redpanda v26.3.1 (Kafka API Log) + NATS Core 2.15.3 (Edge Fanout) |
 | **Auth** | JWT RS256 (v5.3.1), OAuth2/OIDC, Casbin RBAC (v3.11.0) |
-| **Feature Flags** | OpenFeature v1.17.2 + Unleash v6.5.1 |
+| **Feature Flags** | OpenFeature v1.20.0 + Unleash v6.5.1 |
 | **Secrets & Tokenization** | OpenBao v2.6.2 (Dynamic DB creds & Transit PCI-DSS encryption) |
-| **Observability** | OpenTelemetry v1.46.0 + zerolog v1.35.1 + Prometheus 3.14.0 + Grafana 13.0 + Loki 3.7.7 + Tempo 2.9.4 |
+| **Observability** | OpenTelemetry v1.47.0 + zerolog v1.35.1 + Prometheus 3.14.0 + Grafana 13.0 + Loki 3.7.7 + Tempo 2.9.4 |
 | **API Gateway** | Traefik v3.2 |
 | **Testing** | Testcontainers, k6, Pact, Litmus |
 

@@ -1,19 +1,19 @@
-# Redpanda durable-log fragment (E08-T03, ADR-014).
-# Extends the core compose: 3-node Raft backbone for ledger.events.v1,
-# outbox.facts.v1, webhook.jobs.v1, audit.streams.v1 (partition key
-# tenant_id:account_id, 30d retention, per-group DLQ). Operated in E17;
-# E08 proves topology + relay shape against it.
+# Single-broker local Redpanda and Console fragment (E08-T03, ADR-014).
 services:
   redpanda-1:
-    image: redpanda/redpanda:v26.2.1
+    image: redpandadata/redpanda:v26.3.1
     command:
-      - redpanda start
-      - --smp 1
-      - --memory 1G
+      - redpanda
+      - start
+      - --smp=1
+      - --memory=1G
       - --overprovisioned
-      - --node-id 0
+      - --node-id=0
       - --check=false
-      - --set redpanda.empty_seed_starts_cluster=false
+      - --set
+      - redpanda.empty_seed_starts_cluster=true
+      - --kafka-addr=internal://0.0.0.0:29092,external://0.0.0.0:9092
+      - --advertise-kafka-addr=internal://redpanda-1:29092,external://localhost:9092
     ports: ["9092:9092", "9644:9644"]
     healthcheck:
       test: ["CMD", "rpk", "cluster", "health"]
@@ -22,9 +22,9 @@ services:
       retries: 5
 
   redpanda-console:
-    image: redpanda/console:v2.8.0
+    image: redpandadata/console:v3.15.0
     environment:
-      KAFKA_BROKERS: redpanda-1:9092
+      KAFKA_BROKERS: redpanda-1:29092
     ports: ["8080:8080"]
     depends_on:
       redpanda-1:

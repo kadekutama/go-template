@@ -141,54 +141,67 @@ func TestSessionTamper(t *testing.T) {
 	token, err := issuer.Issue("op-reader", time.Now().Add(time.Hour))
 	require.NoError(t, err)
 
+	flipFirst := func(segment string) string {
+		if segment[0] == 'X' {
+			return "Y" + segment[1:]
+		}
+
+		return "X" + segment[1:]
+	}
+
 	type testCase struct {
-		name  string
-		token func(string) string
+		name            string
+		token           string
+		expectedSession VerifiedSession
+		expectedError   error
 	}
 
 	testCases := []testCase{
 		{
-			name: "flipped payload character",
-			token: func(valid string) string {
-				return "X" + valid[1:]
-			},
+			name:          "flipped payload character",
+			token:         flipFirst(token),
+			expectedError: ErrCronuiBadSessionToken,
 		},
 		{
 			name: "flipped signature character",
-			token: func(valid string) string {
-				parts := strings.Split(valid, ".")
+			token: func() string {
+				payload, signature, _ := strings.Cut(token, ".")
 
-				return parts[0] + "." + "X" + parts[1][1:]
-			},
+				return payload + "." + flipFirst(signature)
+			}(),
+			expectedError: ErrCronuiBadSessionToken,
 		},
 		{
-			name: "missing separator",
-			token: func(valid string) string {
-				return strings.ReplaceAll(valid, ".", "")
-			},
+			name:          "missing separator",
+			token:         strings.ReplaceAll(token, ".", ""),
+			expectedError: ErrCronuiBadSessionToken,
 		},
 		{
-			name: "extra segment",
-			token: func(valid string) string {
-				return valid + ".extra"
-			},
+			name:          "extra segment",
+			token:         token + ".extra",
+			expectedError: ErrCronuiBadSessionToken,
 		},
 		{
-			name: "empty token",
-			token: func(string) string {
-				return ""
-			},
+			name:          "empty token",
+			token:         "",
+			expectedError: ErrCronuiBadSessionToken,
+		},
+		{
+			name:          "whitespace token",
+			token:         " \t",
+			expectedError: ErrCronuiBadSessionToken,
 		},
 		{
 			name: "foreign key token",
-			token: func(string) string {
+			token: func() string {
 				foreign, err := NewSessionTokens([]byte("fedcba9876543210fedcba9876543210"))
 				require.NoError(t, err)
 				forged, err := foreign.Issue("op-reader", time.Now().Add(time.Hour))
 				require.NoError(t, err)
 
 				return forged
-			},
+			}(),
+			expectedError: ErrCronuiBadSessionToken,
 		},
 	}
 
@@ -196,8 +209,9 @@ func TestSessionTamper(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			_, err := issuer.Verify(context.Background(), tc.token(token))
-			assert.Error(t, err)
+			session, err := issuer.Verify(t.Context(), tc.token)
+			assert.Equal(t, tc.expectedSession, session)
+			assert.ErrorIs(t, err, tc.expectedError)
 		})
 	}
 }

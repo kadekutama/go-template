@@ -15,6 +15,8 @@ LOCAL_MODULE := github.com/kadekutama/go-template
 NILAWAY_ARGS := -include-pkgs="$(LOCAL_MODULE)" -test=false ./internal/... ./pkg/... ./cmd/...
 BIN_DIR := bin
 MIGRATE ?= migrate
+STACK ?= ha
+export STACK
 
 # Compiler for CGO / race detector (override Make default 'cc' if clang/gcc present)
 ifeq ($(origin CC),default)
@@ -165,17 +167,17 @@ db-reset: ## Drop the public schema, migrate up, and reseed (dev only, DATABASE_
 	./scripts/db/reset.sh
 
 .PHONY: dev-up
-dev-up: ## Start the core dependency set (compose).
+dev-up: ## Start a Compose group (STACK=ha, nats, or redpanda).
 	$(call need-script,./scripts/dev/dev-up.sh)
 	./scripts/dev/dev-up.sh
 
 .PHONY: dev-down
-dev-down: ## Stop the core dependency set.
+dev-down: ## Stop a Compose group without removing containers or volumes.
 	$(call need-script,./scripts/dev/dev-down.sh)
 	./scripts/dev/dev-down.sh
 
 .PHONY: dev-logs
-dev-logs: ## Tail dependency service logs.
+dev-logs: ## Follow logs for the selected Compose group.
 	$(call need-script,./scripts/dev/dev-logs.sh)
 	./scripts/dev/dev-logs.sh
 

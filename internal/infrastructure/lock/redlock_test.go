@@ -716,6 +716,39 @@ func TestRedlockLeaseRefresh(t *testing.T) {
 	}
 }
 
+func renewalDuringWork() (func(context.Context) error, func(context.Context, time.Duration) error) {
+	refreshed := make(chan struct{})
+
+	var (
+		entered atomic.Bool
+		count   atomic.Int64
+	)
+
+	work := func(ctx context.Context) error {
+		deadline, cancel := context.WithTimeout(ctx, 2*time.Second)
+		defer cancel()
+
+		entered.Store(true)
+
+		select {
+		case <-refreshed:
+			return nil
+		case <-deadline.Done():
+			return deadline.Err()
+		}
+	}
+
+	refresh := func(context.Context, time.Duration) error {
+		if entered.Load() && count.Add(1) == 3 {
+			close(refreshed)
+		}
+
+		return nil
+	}
+
+	return work, refresh
+}
+
 func TestWithLockLifecycle(t *testing.T) {
 	t.Parallel()
 
@@ -762,50 +795,39 @@ func TestWithLockLifecycle(t *testing.T) {
 			expectedError: nil,
 			assertPost:    nil,
 		},
-		{
-			name: "renews while fn runs",
-			ctx:  context.Background(),
-			params: func(locker *mockapplication.MockDistributedLock, _ map[string]bool) lock.GuardParams {
-				return lock.GuardParams{
-					Locker:          locker,
-					RefreshInterval: 5 * time.Millisecond,
-				}
-			},
-			tenant: func() valueobject.TenantID {
-				t, _ := valueobject.ParseTenantID("01950000-0000-7000-8000-000000000002")
+		func() testCase {
+			work, refresh := renewalDuringWork()
+			tenant, _ := valueobject.ParseTenantID("01950000-0000-7000-8000-000000000002")
 
-				return t
-			}(),
-			key: "long-recon",
-			ttl: 30 * time.Second,
-			fn: func(ctx context.Context) error {
-				time.Sleep(40 * time.Millisecond)
+			const (
+				key = "long-recon"
+				ttl = 30 * time.Second
+			)
 
-				return ctx.Err()
-			},
-			lockerSetup: func(t *testing.T, locker *mockapplication.MockDistributedLock, state map[string]bool) {
-				t.Helper()
-				lease := mockapplication.NewMockLock(t)
-				tenant, _ := valueobject.ParseTenantID("01950000-0000-7000-8000-000000000002")
-				locker.EXPECT().Acquire(mock.Anything, tenant, "long-recon", 30*time.Second).Return(lease, nil)
-
-				var count atomic.Int64
-
-				lease.EXPECT().Refresh(mock.Anything, 30*time.Second).RunAndReturn(func(context.Context, time.Duration) error {
-					if count.Add(1) >= 3 {
-						state["refreshed_enough"] = true
+			return testCase{
+				name: "renews while fn runs",
+				ctx:  context.Background(),
+				params: func(locker *mockapplication.MockDistributedLock, _ map[string]bool) lock.GuardParams {
+					return lock.GuardParams{
+						Locker:          locker,
+						RefreshInterval: 5 * time.Millisecond,
 					}
+				},
+				tenant: tenant,
+				key:    key,
+				ttl:    ttl,
+				fn:     work,
+				lockerSetup: func(t *testing.T, locker *mockapplication.MockDistributedLock, _ map[string]bool) {
+					t.Helper()
+					lease := mockapplication.NewMockLock(t)
+					locker.EXPECT().Acquire(mock.Anything, tenant, key, ttl).Return(lease, nil)
 
-					return nil
-				}).Maybe()
-				lease.EXPECT().Release(mock.Anything).Return(nil).Maybe()
-			},
-			expectedError: nil,
-			assertPost: func(t *testing.T, state map[string]bool) {
-				t.Helper()
-				assert.True(t, state["refreshed_enough"])
-			},
-		},
+					lease.EXPECT().Refresh(mock.Anything, ttl).RunAndReturn(refresh).Maybe()
+					lease.EXPECT().Release(mock.Anything).Return(nil).Maybe()
+				},
+				expectedError: nil,
+			}
+		}(),
 		{
 			name: "released hook fires and lease is freed",
 			ctx:  context.Background(),

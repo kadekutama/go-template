@@ -1,7 +1,7 @@
 # Epic E17: Delivery (CI/CD, Images, Compose, K8s, GitOps)
 
-**Status:** pending
-**Story Points:** 16
+**Status:** in_progress
+**Story Points:** 19
 **Phase:** 9
 **Dependencies:** E16 (gates to enforce)
 **SDD Gate:** G7
@@ -102,9 +102,33 @@ local, CI-minimal, prod — single shared Postgres (app+unleash DBs).
 **Related Docs:** `SPEC.md §11.2`, `SPEC.md §14`
 **SDD Gate:** G7
 
+### E17-T05: Modularize existing Compose topology
+**Status:** completed
+**Background:** Organize existing service definitions and provide selection without
+changing the Citus/Patroni/etcd architecture. `compose.stack.yml` includes HA
+and messaging; `docker-compose.yml` remains reserved for E17-T03.
+**Files:**
+- Compose manifests, Patroni image and configuration, developer scripts and
+  docs, isolated verification script, and task records as listed in
+  `tasks/specs/E17-T05.md`.
+**Steps:**
+1. Establish baseline and preserve existing data and uncommitted work.
+2. Split and import definitions; provide documented service selection.
+3. Verify static configurations and live behavior before and after.
+**Acceptance Criteria:**
+- [x] Existing database and coordination architecture is preserved.
+- [x] Selection, compatibility, and data preservation are verified.
+- [x] Canonical verification and required review pass.
+**Story Points:** 3
+**Depends On:** E00-T04, E07-T09, E07.1-T02
+**Related Docs:** `tasks/specs/E17-T05.md`, `SPEC.md §12`
+**SDD Gate:** G7
+
+---
+
 ## Acceptance Criteria
 
-- [ ] E17-T01 … E17-T04 all `completed` (count 16 SP in `tasks/tracking/PROGRESS.md`)
+- [ ] E17-T01 … E17-T05 all `completed` (count 19 SP in `tasks/tracking/PROGRESS.md`)
 - [ ] PR→staging→prod path demonstrated; nightly perf/chaos/restore scheduled
 - [ ] One-Postgres proven in every compose variant
 - [ ] SDD gate G7 checks pass — `tasks/tracking/GATES.md#G7`

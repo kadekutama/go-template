@@ -1,0 +1,7 @@
+# Local HA and messaging groups. Use make dev-up STACK=... for selection.
+# Keep the legacy HA project name so its named volumes and network are reused.
+name: go-template-citus-patroni
+include:
+  - docker-compose.citus-patroni.yml
+  - ../nats/docker-compose.nats.yml
+  - ../redpanda/docker-compose.redpanda.yml

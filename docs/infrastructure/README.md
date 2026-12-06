@@ -88,7 +88,7 @@ Furthermore, **in-flight idempotency** requires synchronous database coordinatio
 
 ## 4. Distributed Relational Persistence: Citus Sharding & Flexible HA
 
-To scale ledger transaction throughput beyond a single PostgreSQL primary node while preserving strict ACID consistency and foreign-key integrity, this platform adopts **Citus 14.0 distributed sharding** paired with a dual-profile High Availability (HA) orchestration engine.
+To scale ledger transaction throughput beyond a single PostgreSQL primary node while preserving strict ACID consistency and foreign-key integrity, this platform adopts **Citus 14.2.0 distributed sharding** paired with a dual-profile High Availability (HA) orchestration engine.
 
 ```mermaid
 flowchart TB
@@ -98,7 +98,7 @@ flowchart TB
         App --> LoadBalancer
     end
 
-    subgraph CitusCluster ["Citus Sharded Cluster (PostgreSQL 18.x + Citus 14.0)"]
+    subgraph CitusCluster ["Citus Sharded Cluster (PostgreSQL 18.x + Citus 14.2.0)"]
         subgraph CoordGroup ["Citus Coordinator HA (Metadata & Query Router)"]
             CoordPri[Coordinator Primary<br/>Port 5432]
             CoordSby[Coordinator Standby<br/>Port 5433]
@@ -122,7 +122,7 @@ flowchart TB
     end
 
     subgraph DCS ["Distributed Consensus Store (DCS)"]
-        etcd[etcd v3.7.0 3-Node Raft Quorum<br/>Leader Heartbeats & Health State]
+        etcd[etcd v3.7.4 3-Node Raft Quorum<br/>Leader Heartbeats & Health State]
     end
 
     LoadBalancer --> CoordPri
@@ -156,7 +156,7 @@ The platform supports two deployment profiles to accommodate bare-metal/VM and K
 
 | Feature | Patroni v4.1.5 Profile (Bare-Metal / VM / Docker Compose) | CloudNativePG v1.30.0 Profile (Kubernetes Native) |
 |---|---|---|
-| **Consensus Store** | etcd v3.7.0 (3-node Raft quorum) | Kubernetes API server (`coordination.k8s.io` Leases) |
+| **Consensus Store** | etcd v3.7.4 (3-node Raft quorum) | Kubernetes API server (`coordination.k8s.io` Leases) |
 | **Failover Control** | Patroni daemon monitoring PostgreSQL health + etcd lease TTL (10s) | CloudNativePG controller monitoring Pod health + Instance Manager |
 | **Split-Brain Guard** | etcd lease acquisition; node demotes itself if lease cannot be renewed | Kubernetes Lease lock + fencing (`Cluster` CRD) |
 | **Backup & PITR** | `pgBackRest` / `WAL-G` shipping WALs to MinIO / S3 | Native Barman integration with S3/GCS/Azure Blob object store |
@@ -180,7 +180,7 @@ flowchart LR
         Outbox[Transactional Outbox Poller]
     end
 
-    subgraph DurableLog ["Durable Event Stream (Redpanda v26.2)"]
+    subgraph DurableLog ["Durable Event Stream (Redpanda v26.3.1)"]
         RP1[Redpanda Broker 0]
         RP2[Redpanda Broker 1]
         RP3[Redpanda Broker 2]
@@ -194,7 +194,7 @@ flowchart LR
         BridgeWorker[Notification Fanout Bridge]
     end
 
-    subgraph RealTimeEdge ["In-Memory Edge Push (NATS Core v2.14.6)"]
+    subgraph RealTimeEdge ["In-Memory Edge Push (NATS Core v2.15.3)"]
         N1[NATS Node 1]
         N2[NATS Node 2]
         N3[NATS Node 3]
@@ -219,7 +219,7 @@ flowchart LR
     N3 --> WS3
 ```
 
-### 5.1 Redpanda v26.2: Raft-Native Event Streaming
+### 5.1 Redpanda v26.3.1: Raft-Native Event Streaming
 * **Kafka API Compatibility**: Applications use standard Kafka client libraries (`segmentio/kafka-go` or `IBM/sarama`).
 * **Zero JVM Overhead**: Written in C++ using Seastar asynchronous framework. Provides predictable tail latency (p99 < 5ms) without Java garbage collection pauses.
 * **Built-in Raft Consensus**: Metadata and topic partitions use integrated Raft. Zero dependency on external Apache ZooKeeper or KRaft metadata controllers.
@@ -228,7 +228,7 @@ flowchart LR
   - `money-movement.transfers.v1`: External wire, ACH, and card payments.
   - `compliance.kyc.v1`: Tenant onboarding and verification state changes.
 
-### 5.2 NATS Server v2.14.6: In-Memory Core Mesh
+### 5.2 NATS Server v2.15.3: In-Memory Core Mesh
 * **Pure In-Memory Pub/Sub**: Zero disk writes, sub-millisecond dispatch (<50µs latency).
 * **Subject-Based Addressing**: Canonical subject hierarchies (via `E05-T03` key/subject builders) for fine-grained tenant isolation:
   - `ledger.{tenant_id}.account.balance.changed.v1`
@@ -324,7 +324,7 @@ A robust distributed system requires a reliable, CP (Consistency / Partition tol
 
 ```mermaid
 flowchart TD
-    subgraph etcdCluster ["etcd v3.7.0 3-Node Raft Cluster"]
+    subgraph etcdCluster ["etcd v3.7.4 3-Node Raft Cluster"]
         E1[etcd-1<br/>Port 2379/2380]
         E2[etcd-2<br/>Port 2379/2380]
         E3[etcd-3<br/>Port 2379/2380]
@@ -342,7 +342,7 @@ flowchart TD
     end
 ```
 
-### 8.1 Key Responsibilities of etcd v3.7.0
+### 8.1 Key Responsibilities of etcd v3.7.4
 1. **Patroni Distributed Consensus Store (DCS)**:
    - Primary PostgreSQL node holds an active lease key (`/service/citus/leader`) with a 10-second TTL.
    - If the primary crashes or network partitions, the lease expires. Standbys elect a new primary with zero split-brain risk.
@@ -462,10 +462,29 @@ E15-T01's responsibility.
 ### Deployment profiles (E07.1)
 
 - **Profile A (Compose):** `deployments/docker/docker-compose.citus-patroni.yml` builds
-  `deployments/patroni/Dockerfile` (Citus 14.0 + Patroni v4.1.5) for the coordinator
-  (1 primary + 1 standby, `localhost:5432`) and two worker shards, supervised by the
-  3-node etcd DCS; `citus-init` enables the extension and registers workers
-  (verify with `SELECT nodename FROM pg_dist_node;`).
+  `deployments/patroni/Dockerfile` (Citus 14.2.0 + Patroni v4.1.5) for the coordinator
+  pair and two worker pairs, supervised by the three-member etcd DCS.
+  `citus-init` uses the elected writable nodes to enable the extension and
+  initialize missing worker groups (verify with `SELECT nodename FROM pg_dist_node;`).
+  `localhost:5432` maps to the `citus-coordinator` container, not a
+  failover-aware endpoint. This local configuration does not redirect client
+  traffic or rewrite worker registration after promotion.
+  The HA-only entry point includes `compose.etcd.yml` and
+  `compose.citus-patroni.yml`. The local parent `compose.stack.yml` includes
+  HA plus the standalone NATS and Redpanda definitions. `make dev-up STACK=ha`
+  selects the whole HA group; the other choices are `nats` and `redpanda`.
+  Both HA entry points keep the `go-template-citus-patroni` project and volume
+  names. `make dev-down` stops the selected group without removing containers
+  or data. Patroni prepares only an empty data-volume directory and then
+  drops to `postgres`; a nonempty volume with unexpected ownership is
+  rejected rather than modified.
+  New clusters bootstrap `max_prepared_transactions: 200` (matching the
+  local `max_connections`) for Citus metadata commits. Patroni ignores
+  bootstrap settings for an existing DCS. On an existing local cluster with
+  prepared transactions disabled, set `postgresql.parameters.max_prepared_transactions`
+  to `200` in Patroni's dynamic configuration for each of the three scopes,
+  then perform a controlled rolling restart and verify the setting on every
+  node before rerunning `citus-init`. Do not delete the volumes to apply it.
 - **Profile B (Kubernetes):** `deployments/k8s/cloudnativepg/` (CNPG v1.30.0 Cluster CRs,
   backup stanza, worker-registration Job, NetworkPolicies).
 
@@ -539,8 +558,8 @@ Decoupled migration tooling gives the release pipeline explicit control over thi
 ### 12.2 Comprehensive Evaluation Matrix: Why Goose + Atlas Over Alternatives
 
 We conducted a technical evaluation of database migration approaches:
-- **`pressly/goose/v3`** (v3.29.0)
-- **`ariga/atlas`** (CLI v1.3.0 community edition)
+- **`pressly/goose/v3`** (v3.30.2)
+- **`ariga/atlas`** (CLI v1.4.0 community edition)
 - **Bespoke stdlib runner + `golang-migrate` CLI** (previous baseline)
 - **`dbmate`**
 
@@ -732,7 +751,7 @@ Because GitHub Actions (`ubuntu-latest`) provides a live Docker daemon, Testcont
 To optimize PR feedback times and isolate cold container startup overhead, Epic E17 will separate the pipeline into distinct, independent stages:
 1. **`lint` Gate**: Strict `golangci-lint` + `shellcheck` (~10s).
 2. **`test-unit` Gate**: Pure in-memory unit tests via `./scripts/test/unit.sh` (<3s, zero Docker dependencies, fails fast on PRs).
-3. **`test-integration` Gate**: Dedicated containerized job running Testcontainers with Docker layer caching for `citus:14.0`, `valkey`, `redpanda`, and `nats`.
+3. **`test-integration` Gate**: Dedicated containerized job running Testcontainers with Docker layer caching for `citus:14.2.0`, `valkey`, `redpanda`, and `nats`.
 4. **`test-contract` Gate**: Consumer-driven contracts (Pact, Protobuf breaking change detection via `buf`).
 5. **`security` & `sbom`**: `govulncheck`, `gosec`, `syft`, and `trivy` container scanning.
 

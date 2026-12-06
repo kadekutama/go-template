@@ -86,17 +86,19 @@ E06/E11 never touch vendor SDKs directly (money-flow §5 timelines).
 
 ---
 
-### E10-T04: Bank statement parsers (MT940/BAI2/CSV) + normalizer
-**Status:** pending
+### E10-T04: Bank statement parsers (camt.053/BAI2/CSV) + normalizer
+**Status:** completed
 **Background:** Feeds E04-T01 matching; journeys §2.3 fetches statements in exactly these formats.
 **Files:**
-- Create: `internal/infrastructure/statements/{mt940.go,bai2.go,csv.go,normalize.go}` + golden fixtures
+- Create: `internal/infrastructure/statements/{camt053.go,bai2.go,csv.go,normalize.go}` + golden fixtures
 **Steps:**
 1. Parsers → normalized `StatementLine{ref, amountMinor, assetCode, date, type, raw}`;
    decimal display values are never used for matching.
 2. Reference normalization shared with E04-T01 fuzzy matching.
-3. Golden files per format incl. edge cases (multi-page MT940, BAI2 continuation, CSV quoting/BOM).
+3. Golden files per format incl. edge cases (camt.053 multi-statement, BAI2 continuation, CSV quoting/BOM).
 4. Implements: `StatementParser` port (contract: E06-T12).
+5. Owner decision 2026-11-29: the accepted port defines `camt.053`, not MT940;
+   MT940 is superseded by camt.053 for this task (recorded in `tasks/specs/E10-T04.md`). The stale narrative-doc labels are an E18 docs correction.
 **Acceptance Criteria:**
 - [ ] Golden-file tests for all three formats incl. edge cases.
 - [ ] Malformed lines collected as errors, never silently dropped (test).

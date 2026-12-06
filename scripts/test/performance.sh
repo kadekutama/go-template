@@ -9,9 +9,15 @@ if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
   exit 0
 fi
 
-command -v k6 >/dev/null 2>&1 || { echo "missing tool: k6 (https://k6.io/docs/get-started/installation/)" >&2; exit 1; }
-
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT"
+
+for p in "${HOME}/.local/bin" "${GOPATH:-${HOME}/go}/bin" "${PIXI_HOME:-${HOME}/.pixi}/bin" "${ROOT}/.pixi/envs/default/bin"; do
+  if [[ -d "$p" && ":${PATH}:" != *":${p}:"* ]]; then
+    export PATH="${p}:${PATH}"
+  fi
+done
+
+command -v k6 >/dev/null 2>&1 || { echo "missing tool: k6 (https://k6.io/docs/get-started/installation/)" >&2; exit 1; }
 
 exec k6 run test/performance/baseline.js "$@"

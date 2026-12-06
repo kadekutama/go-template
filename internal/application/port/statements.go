@@ -25,6 +25,9 @@ type StatementLine struct {
 	AssetCode   valueobject.AssetCode
 	BookedAt    time.Time
 	Description string
+	// Additive (E10-T04): empty means the source format did not supply a value.
+	Type string
+	Raw  string
 }
 
 // BankStatement is one parsed statement file with its lines in file order.
@@ -32,6 +35,15 @@ type BankStatement struct {
 	Format      StatementFormat
 	AccountIBAN string
 	Lines       []StatementLine
+	// Additive (E10-T04): immutable source snapshot identity (ledger-core §10).
+	// Callers persist these fields with the external statement snapshot; they
+	// are never inferred from a request body.
+	SourceAccount string
+	CoverageStart time.Time
+	CoverageEnd   time.Time
+	Hash          string
+	ParserVersion string
+	RawLineage    string
 }
 
 // StatementParser is the bank-statement ingestion boundary (E10 implements

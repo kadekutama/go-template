@@ -70,26 +70,42 @@ Verify that all tools and toolchains report `[OK]`:
 
 The ledger system relies on a multi-node distributed dependency architecture:
 
-### Start Core Local Dependencies
+### Start a Local Compose Group
 ```bash
-make dev-up
+make dev-up                    # ha: Citus/Patroni and its etcd quorum
+make dev-up STACK=nats         # single NATS Core instance
+make dev-up STACK=redpanda     # single broker plus Console
+make dev-logs STACK=ha
+make dev-down STACK=redpanda   # stops only this group; retains containers and data
 ```
-Starts the Docker Compose development stack in the background:
-- **Citus 14.0 (PostgreSQL 18.x)**: Distributed relational database (`citus-coord` + 2 worker shard primaries `citus-worker-1`, `citus-worker-2` in dev profile; full HA profile adds standby replicas for 6 PG nodes total).
-- **etcd v3.7.0**: 3-node Raft consensus cluster for Patroni DCS, gRPC config streaming, and worker leader election.
-- **Redpanda v26.2**: 3-node Raft-native Kafka API event broker for the durable transactional outbox log.
-- **NATS Core 2.14.6**: 3-node in-memory mesh cluster for sub-millisecond edge WebSocket broadcast.
-- **Valkey 9.1.2**: L2 distributed cache and rate limiter (Standalone in dev profile, 6-node Cluster in HA profile).
-- **OpenBao v2.6.2**: 3-node HA secrets engine for dynamic database credentials and Transit PCI-DSS PAN tokenization.
-- **MailDev**: Local SMTP server for testing notification flows.
+
+Use Docker Compose 2.20 or newer for `include`. The Make targets prefer
+`docker compose` and fall back to the standalone `docker-compose` from Pixi.
+The parent `deployments/docker/compose.stack.yml` imports the existing topology.
+The HA group retains Citus 14.2.0 / PostgreSQL 18.x, Patroni 4.1.5 and three
+etcd 3.7.4 members. NATS uses `nats:2.15.3-alpine` so its HTTP health probe
+has `wget`; Redpanda uses 26.3.1 with Console 3.15.0. Local host clients use
+`localhost:9092`, and Compose clients use `redpanda-1:29092`. These groups do not
+provide the broader Valkey, OpenBao, MailDev, or observability stacks.
+
+`make dev-down` is non-destructive: it stops the requested group's containers
+and keeps their mounts attached, including the broker's anonymous data volume.
+The existing HA-only entry point uses the same project and volume names as
+the parent. Do not run a standalone messaging project and the parent group
+at the same time on the same published ports.
+
+The existing HA container names and published bindings are unchanged. Run
+one HA project per Docker host and use a trusted development host or firewall
+the published ports; the local etcd and Patroni control endpoints are not
+intended for network exposure.
 
 ### Advanced Multi-Node & HA Profiles
-```bash
-# Run full Patroni DCS failover simulation
-docker compose -f deployments/docker/docker-compose.yml -f deployments/docker/docker-compose.ha-patroni.yml up -d
+`make dev-up STACK=ha` builds the shared Patroni image before starting the
+group. For the HA-only entry point, build the same image explicitly:
 
-# Run full Observability HA stack (Prometheus HA + Grafana HA + Loki HA + Tempo)
-docker compose -f deployments/docker/docker-compose.yml -f deployments/docker/docker-compose.observability.yml up -d
+```bash
+docker compose -f deployments/docker/docker-compose.citus-patroni.yml build citus-coordinator
+docker compose -f deployments/docker/docker-compose.citus-patroni.yml up -d --no-build
 ```
 
 ### Inspect Dependency Logs
@@ -342,7 +358,11 @@ Runs Pact contract verification for external API boundaries.
 ```bash
 make test-all
 ```
-Runs all unit, integration, and contract tests sequentially.
+Runs all unit, integration, and contract tests sequentially. For the
+**canonical** pre-commit pipeline used by every harness and chat session, run
+`make verify-all` instead: it adds the Docker preflight, uncached Testcontainers
+run, race detector, strict linting, nilaway, the target gate, and SDD checks in
+one command with a single exit status.
 
 ---
 
@@ -352,13 +372,22 @@ Before committing changes or releasing an SDD task claim:
 
 ### Single-Command Pre-Commit Verification
 ```bash
-make verify
+make verify-all
 ```
-Runs:
-1. `make fmt` (formats all code)
-2. `make lint` (`fmt-check` + `gopls-check` + `golangci-lint` + `shellcheck`)
-3. `make test-race` (zero data races across all packages)
-4. SDD structural task check (`check-tasks.py`)
+This is the mandatory canonical command (see `AGENTS.md`). `make verify` remains
+available as a lighter local shortcut (format + lint + race + SDD checks) but
+does **not** satisfy task completion: it skips the Docker preflight and the
+script-backed unit/integration/contract targets.
+`make verify-all` runs `scripts/verify/all.sh`, which performs:
+1. Docker daemon preflight (`docker info` must report a Server version) and
+   `./scripts/dev/setup.sh --check` (report-only; installs nothing)
+2. `./scripts/test/unit.sh`, `./scripts/test/integration.sh -- -count=1`
+   (live, uncached Testcontainers), and `./scripts/test/contract.sh`
+3. `CGO_ENABLED=1 CC=clang go test -race -count=1 ./...` (zero data races)
+4. `make lint` (`fmt-check`, `gopls-check -severity=hint`, `golangci-lint`,
+   `shellcheck`) and `make nilaway`
+5. `./tasks/scripts/gate-check.sh <GATE>` (`GATE`, default `G4`) and SDD
+   structural validation (`check-tasks.py`)
 
 ### Quality Gate Checks (Coverage Thresholds)
 ```bash
@@ -384,7 +413,7 @@ Ensures task claims, packets, events, error codes, and handlers remain consisten
 | `make help` | Discovery | Lists all available targets with descriptions | None |
 | `make setup` | Setup | Bootstraps Pixi, compilers, Go tools, and modules | `curl` or `wget` |
 | `make deps` | Setup | Re-downloads modules and updates CLI dev tools | Pixi installed |
-| `make dev-up` | Local Infra | Starts PostgreSQL, Valkey, NATS, and MailDev | Docker running |
+| `make dev-up` | Local Infra | Starts the selected `STACK` group (default `ha`) | Docker running |
 | `make dev-down` | Local Infra | Stops local Docker dependency containers | Docker running |
 | `make dev-logs` | Local Infra | Tails logs from local dependency containers | Docker running |
 | `make migrate-up` | Database | Applies all pending migrations | `dev-up` / Postgres |
@@ -405,7 +434,8 @@ Ensures task claims, packets, events, error codes, and handlers remain consisten
 | `make test-integration` | Testing | Runs tests against real Testcontainers | Docker running |
 | `make test-contract` | Testing | Runs Pact contract tests | Docker / Pact |
 | `make test-all` | Testing | Runs unit + integration + contract tests | Docker running |
-| `make verify` | CI / Pre-Commit | Full verification (`fmt` + `lint` + `test-race` + `sdd`) | All tools ready |
+| `make verify` | CI / Pre-Commit | Lighter local shortcut (`fmt` + `lint` + `test-race` + `sdd`) | All tools ready |
+| `make verify-all` | CI / Pre-Commit | **Canonical** verification: Docker preflight, all test targets, race, lint, nilaway, gate, SDD | Docker daemon + all tools |
 | `make clean` | Cleanup | Deletes `bin/`, `coverage/`, and temporary files | None |
 
 ---

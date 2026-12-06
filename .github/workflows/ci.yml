@@ -1,7 +1,10 @@
-# Minimal CI gate: lint + build on every PR (E00-T05).
+# Single CI job: the full verification pipeline is expanded into individual
+# steps so each stage (bootstrap, tests, lint, gate, SDD, build) is visible in
+# the GitHub UI. The steps mirror `make verify-all` without calling the AIO
+# target; `make verify-all` stays the canonical local command for harnesses.
 #
-# NOTE (E17): the full pipeline matrix (integration, contract, security, SBOM,
-# staging deploy) EXTENDS this file. Do NOT create a second workflow file.
+# NOTE (E17): the full pipeline matrix (security, SBOM, staging deploy) EXTENDS
+# this file. Do NOT create a second workflow file.
 
 name: ci
 
@@ -15,10 +18,10 @@ defaults:
     shell: bash
 
 jobs:
-  lint:
-    name: lint+build gate
+  verify:
+    name: verify gate
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -31,29 +34,14 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v7
         with:
-          go-version: "1.27.3"
+          go-version: "1.27.4"
           cache: true
 
-      # Pinned per SPEC §2 reproducibility; setup-go puts ~/go/bin on PATH.
-      - name: Install golangci-lint
-        run: go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest
-
-      # gofmt ships with the Go toolchain (no install needed).
-      # goimports and gopls are used by `make lint` (fmt-check + gopls-check)
-      # but are not bundled with the toolchain, so they must be pinned here.
-      # TODO(SPEC §2): pin exact versions once SPEC.md defines them (currently
-      # setup.sh uses @latest; keep both in sync when versions are locked).
-      - name: Install goimports
-        run: go install golang.org/x/tools/cmd/goimports@latest
-
-      - name: Install gopls
-        run: go install golang.org/x/tools/gopls@latest
-
-      # Follows the other developer CLI tools; setup.sh installs this @latest.
-      # `make lint` runs nilaway over production packages
-      # (./internal/... ./pkg/... ./cmd/...) with -test=false.
-      - name: Install nilaway
-        run: go install go.uber.org/nilaway/cmd/nilaway@latest
+      # One bootstrap step installs the Pixi toolchain and developer CLIs that
+      # the remaining split steps consume. It replaces the old per-tool install
+      # steps, which duplicated setup.sh (and each other).
+      - name: Bootstrap toolchain
+        run: make setup
 
       - name: Verify modules
         run: go mod verify
@@ -63,14 +51,35 @@ jobs:
           go mod tidy
           git diff --exit-code -- go.mod go.sum
 
-      - name: Lint
+      - name: Docker daemon preflight
+        run: docker info --format '{{.ServerVersion}}'
+
+      - name: Inspect toolchain (setup.sh --check)
+        run: ./scripts/dev/setup.sh --check
+
+      - name: Unit tests
+        run: ./scripts/test/unit.sh
+
+      - name: Integration tests (live, uncached Testcontainers)
+        run: ./scripts/test/integration.sh -- -count=1
+
+      - name: Contract tests
+        run: ./scripts/test/contract.sh
+
+      - name: Race-detector test suite
+        run: make test-race
+
+      - name: Lint (fmt, gopls, golangci-lint, shellcheck, nilaway)
         run: make lint
 
-      - name: Run race-detector test suite
-        run: go test -race -count=1 ./...
+      - name: Nil safety (nilaway)
+        run: make nilaway
 
-      - name: Validate task metadata (SDD control plane, check all epics & tasks)
-        run: python3 tasks/scripts/check-tasks.py --format --graph --sdd
+      - name: Gate G4
+        run: ./tasks/scripts/gate-check.sh G4
+
+      - name: Validate task metadata (SDD control plane)
+        run: python3 tasks/scripts/check-tasks.py --format --graph --sdd --specs --events --codes
 
       - name: Resolve release version
         run: |

@@ -369,7 +369,7 @@ the settlement-batch confirmation, not a mutable Posting state.
 | ADR-010 | Structured logging API | Decided by audit: kernel Logger port with stdlib `log/slog` adapter |
 | ADR-011 | Balance materialization and authority | Pending — benchmark and owner approval required before E07 |
 | ADR-012 | High-Performance JSON Codec | Accepted by owner: Sonic default wrapper in `pkg/jsonparser` |
-| ADR-013 | Citus Horizontal Sharding & Flexible HA | Proposed: Citus 14.0 co-located sharding + Patroni/CNPG dual HA |
+| ADR-013 | Citus Horizontal Sharding & Flexible HA | Proposed: Citus 14.2.0 co-located sharding + Patroni/CNPG dual HA |
 | ADR-014 | Dual-Broker Messaging Architecture | Proposed: Redpanda (Kafka API durable log) + NATS Core (edge push) |
 | ADR-015 | In-Memory L1 Cache with Otter | Proposed: Otter adaptive W-TinyLFU eviction, Go generics, per-key TTL |
 | ADR-016 | Secrets Management & Tokenization | Proposed: OpenBao dynamic DB creds + Transit PCI-DSS tokenization |

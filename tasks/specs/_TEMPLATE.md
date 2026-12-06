@@ -7,6 +7,7 @@
 **Reviewer:** optional suggestion
 **Reviewer Harness:** optional suggestion
 **Review Requirement:** independent
+**Verification Profile:** canonical
 **Last Updated:** YYYY-MM-DD
 
 Reviewer and Reviewer Harness are informational suggestions only. Any reviewer

@@ -77,7 +77,7 @@ internal/
 │   └── workflow/            # Multi-step sagas and long-running processes
 │
 ├── infrastructure/          # CONCRETE IMPLEMENTATIONS OF APPLICATION & DOMAIN PORTS
-│   ├── database/            # PostgreSQL / Citus 14.0, GORM, migrations (Goose v3 + Atlas, ADR-018)
+│   ├── database/            # PostgreSQL / Citus 14.2.0, GORM, migrations (Goose v3 + Atlas, ADR-018)
 │   ├── cache/               # Otter (L1 W-TinyLFU), Valkey Cluster (L2)
 │   ├── messaging/           # Redpanda (Kafka API), NATS Core (Edge)
 │   ├── secrets/             # OpenBao (Dynamic DB creds & Transit tokenization)

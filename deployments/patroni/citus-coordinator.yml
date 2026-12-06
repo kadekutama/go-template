@@ -35,6 +35,7 @@ bootstrap:
       use_pg_rewind: true
       parameters:
         max_connections: 200
+        max_prepared_transactions: 200
         shared_preload_libraries: citus
         citus.shard_count: 32
         citus.shard_replication_factor: 1

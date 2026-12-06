@@ -1,7 +1,9 @@
 SHELL := /usr/bin/env bash
-GOPATH_BIN := $(shell go env GOPATH 2>/dev/null)/bin
-PIXI_BIN := $(HOME)/.pixi/bin
-export PATH := $(PIXI_BIN):$(GOPATH_BIN):$(PATH)
+LOCAL_PIXI_BIN := $(CURDIR)/.pixi/envs/default/bin
+PIXI_HOME ?= $(HOME)/.pixi
+PIXI_BIN := $(PIXI_HOME)/bin
+GOPATH_BIN := $(or $(shell PATH="$(LOCAL_PIXI_BIN):$(PIXI_BIN):$(HOME)/go/bin:$(PATH)" go env GOPATH 2>/dev/null),$(HOME)/go)/bin
+export PATH := $(LOCAL_PIXI_BIN):$(PIXI_BIN):$(GOPATH_BIN):$(HOME)/.local/bin:$(PATH)
 
 # Binaries and tools (override with `make TOOL=...` only in local shell, never committed)
 GO ?= go
@@ -13,6 +15,8 @@ LOCAL_MODULE := github.com/kadekutama/go-template
 NILAWAY_ARGS := -include-pkgs="$(LOCAL_MODULE)" -test=false ./internal/... ./pkg/... ./cmd/...
 BIN_DIR := bin
 MIGRATE ?= migrate
+STACK ?= ha
+export STACK
 
 # Compiler for CGO / race detector (override Make default 'cc' if clang/gcc present)
 ifeq ($(origin CC),default)
@@ -56,7 +60,7 @@ test-unit: ## Fast unit tests (domain + application + pkg).
 	./scripts/test/unit.sh
 
 .PHONY: test-race
-test-race: ## Fast unit tests with race detector enabled (requires CGO).
+test-race: ## Full test suite with race detector enabled (requires CGO; skips containers without Docker).
 	CGO_ENABLED=1 CC=$(CC) $(GO) test -v -race ./...
 
 .PHONY: test-integration
@@ -73,9 +77,11 @@ test-contract: ## Consumer-driven contract tests (Pact).
 test-all: ## Full suite: unit + integration + contract.
 	./scripts/test/unit.sh && ./scripts/test/integration.sh && ./scripts/test/contract.sh
 
+GO_SOURCE_DIRS_PRUNE := \( -path './.git' -o -path './.pixi' -o -path './vendor' \)
+
 .PHONY: gopls-check
 gopls-check: ## Run gopls diagnostics, including Hint-level modernization suggestions. Fails on any diagnostic.
-	@out="$$(find . -name '*.go' -not -path './vendor/*' | xargs $(GOPLS) check -severity=hint 2>&1)"; \
+	@out="$$(find . $(GO_SOURCE_DIRS_PRUNE) -prune -o -name '*.go' -print | xargs $(GOPLS) check -severity=hint 2>&1)"; \
 	if [ -n "$$out" ]; then printf '%s\n' "$$out" >&2; echo "gopls-check failed: resolve every diagnostic above (no analyzer filtering)" >&2; exit 1; fi
 
 .PHONY: nilaway
@@ -84,13 +90,15 @@ nilaway: ## Interprocedural nil-safety analysis across production packages (ADR-
 
 .PHONY: fmt
 fmt: ## Format all Go code (gofmt -s + goimports with local module grouping).
-	gofmt -s -w .
-	$(GOIMPORTS) -local $(LOCAL_MODULE) -w .
+	find . $(GO_SOURCE_DIRS_PRUNE) -prune -o -name '*.go' -print | xargs gofmt -s -w
+	find . $(GO_SOURCE_DIRS_PRUNE) -prune -o -name '*.go' -print | xargs $(GOIMPORTS) -local $(LOCAL_MODULE) -w
 
 .PHONY: fmt-check
 fmt-check: ## Check that all Go files are formatted with gofmt -s and goimports.
-	@test -z "$$(gofmt -s -l .)" || (echo "gofmt -s check failed on files:" >&2; gofmt -s -l . >&2; exit 1)
-	@test -z "$$($(GOIMPORTS) -local $(LOCAL_MODULE) -l .)" || (echo "goimports check failed on files:" >&2; $(GOIMPORTS) -local $(LOCAL_MODULE) -l . >&2; exit 1)
+	@bad_gofmt="$$(find . $(GO_SOURCE_DIRS_PRUNE) -prune -o -name '*.go' -print | xargs gofmt -s -l)"; \
+	test -z "$$bad_gofmt" || (echo "gofmt -s check failed on files:" >&2; printf '%s\n' "$$bad_gofmt" >&2; exit 1)
+	@bad_goimports="$$(find . $(GO_SOURCE_DIRS_PRUNE) -prune -o -name '*.go' -print | xargs $(GOIMPORTS) -local $(LOCAL_MODULE) -l)"; \
+	test -z "$$bad_goimports" || (echo "goimports check failed on files:" >&2; printf '%s\n' "$$bad_goimports" >&2; exit 1)
 
 .PHONY: lint
 lint: fmt-check gopls-check ## Strict lint (fmt check + gopls check + golangci-lint + nilaway) + shellcheck on scripts.
@@ -101,6 +109,10 @@ lint: fmt-check gopls-check ## Strict lint (fmt check + gopls check + golangci-l
 verify: fmt lint test-race ## Full pre-commit verification: fmt, lint, race tests, and SDD checks.
 	python3 tasks/scripts/check-tasks.py --format --graph --sdd --specs --events --codes
 	@echo "All pre-commit verification checks passed successfully!"
+
+.PHONY: verify-all
+verify-all: ## Canonical verification: Docker preflight, all test targets, race, lint, nilaway, gate, and SDD checks.
+	./scripts/verify/all.sh
 
 .PHONY: vet
 vet: ## go vet over the tree.
@@ -155,17 +167,17 @@ db-reset: ## Drop the public schema, migrate up, and reseed (dev only, DATABASE_
 	./scripts/db/reset.sh
 
 .PHONY: dev-up
-dev-up: ## Start the core dependency set (compose).
+dev-up: ## Start a Compose group (STACK=ha, nats, or redpanda).
 	$(call need-script,./scripts/dev/dev-up.sh)
 	./scripts/dev/dev-up.sh
 
 .PHONY: dev-down
-dev-down: ## Stop the core dependency set.
+dev-down: ## Stop a Compose group without removing containers or volumes.
 	$(call need-script,./scripts/dev/dev-down.sh)
 	./scripts/dev/dev-down.sh
 
 .PHONY: dev-logs
-dev-logs: ## Tail dependency service logs.
+dev-logs: ## Follow logs for the selected Compose group.
 	$(call need-script,./scripts/dev/dev-logs.sh)
 	./scripts/dev/dev-logs.sh
 

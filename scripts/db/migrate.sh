@@ -15,19 +15,25 @@ usage() {
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT"
 
+for p in "${HOME}/.local/bin" "${GOPATH:-${HOME}/go}/bin" "${PIXI_HOME:-${HOME}/.pixi}/bin" "${ROOT}/.pixi/envs/default/bin"; do
+  if [[ -d "$p" && ":${PATH}:" != *":${p}:"* ]]; then
+    export PATH="${p}:${PATH}"
+  fi
+done
+
 MIGRATIONS_DIR="$ROOT/internal/infrastructure/database/migration/versions"
 ATLAS_DIR_URL="file://$MIGRATIONS_DIR?format=goose"
 
 need_goose() {
   command -v goose >/dev/null 2>&1 || {
-    echo "goose CLI not found; install v3.29.0 (go install github.com/pressly/goose/v3/cmd/goose@v3.29.0) or run ./scripts/dev/setup.sh" >&2
+    echo "goose CLI not found; install v3.30.2 (go install github.com/pressly/goose/v3/cmd/goose@v3.30.2) or run ./scripts/dev/setup.sh" >&2
     exit 1
   }
 }
 
 need_atlas() {
   command -v atlas >/dev/null 2>&1 || {
-    echo "atlas CLI not found; install v1.3.0 (https://atlasgo.io) or run ./scripts/dev/setup.sh" >&2
+    echo "atlas CLI not found; install v1.4.0 (https://atlasgo.io) or run ./scripts/dev/setup.sh" >&2
     exit 1
   }
 }

@@ -17,23 +17,23 @@ Run `python3 tasks/scripts/check-tasks.py` to verify consistency.
 | E06 | Application layer | 48 | 48/48 | completed | G3 |
 | E07 | Persistence adapters | 34 | 34/34 | completed | G4 |
 | E07.1 | Distributed persistence (Citus, Patroni, CloudNativePG, etcd) | 24 | 24/24 | completed | G4 |
-| E08 | Cache + messaging adapters | 24 | 24/24 | completed | G4 |
+| E08 | Cache + messaging adapters | 25 | 25/25 | completed | G4 |
 | E09 | Identity + security adapters | 22 | 22/22 | completed | G4 |
 | E09.1 | Scheduler + egress resilience (gocron v2, secure read-only UI, egress limiter, single-flight, casbin v3) | 20 | 20/20 | completed | G4 |
 | E09.2 | DX, static safety, DI validation & continuous profiling (samber/lo, fxtest, nilaway, pyroscope-go) | 16 | 16/16 | completed | G4 |
-| E09.3 | Log delivery, dependency & test-harness maintenance (Go 1.27.3, rotating file logs, NATS readiness) | 7 | 7/7 | completed | G4 |
-| E10 | Platform integrations | 17 | 10/17 | in_progress | G4 |
+| E09.3 | Log delivery, dependency & test-harness maintenance (Go 1.27.4 pin refresh, rotating file logs, NATS readiness) | 10 | 10/10 | completed | G4 |
+| E10 | Platform integrations | 17 | 13/17 | in_progress | G4 |
 | E11 | REST API | 43 | 0/43 | pending | G5 |
 | E12 | gRPC API | 16 | 0/16 | pending | G5 |
 | E13 | GraphQL API | 18 | 0/18 | pending | G5 |
 | E14 | Workers (cron + consumer) | 17 | 0/17 | pending | G5 |
 | E15 | Observability + resilience | 21 | 0/21 | pending | G6 |
 | E16 | Verification (contract, perf, chaos) | 14 | 0/14 | pending | G7 |
-| E17 | Delivery (CI/CD, images, K8s) | 16 | 0/16 | pending | G7 |
+| E17 | Delivery (CI/CD, images, K8s) | 19 | 3/19 | in_progress | G7 |
 | E18 | Docs + DX | 32 | 11/32 | in_progress | G8 |
 | E19 | Hardening + release | 16 | 0/16 | pending | G8 |
 
-**Total:** 338/530 SP completed.
+**Total:** 348/537 SP completed.
 
 ## Task checklists (tick as epic files flip to completed)
 
@@ -140,6 +140,7 @@ Run `python3 tasks/scripts/check-tasks.py` to verify consistency.
 - [x] E08-T05 webhook dispatcher
 - [x] E08-T06 integration tests (G4 slice)
 - [x] E08-T07 rate limiter impl
+- [x] E08-T08 stabilize the lock renewal test
 
 ### E09 — Identity + security
 - [x] E09-T01 JWT
@@ -167,12 +168,13 @@ Run `python3 tasks/scripts/check-tasks.py` to verify consistency.
 ### E09.3 — Log delivery, dependency & test-harness maintenance
 - [x] E09.3-T01 Go 1.27.3 refresh + environment-aware rotating log delivery
 - [x] E09.3-T02 NATS testcontainer host-connect readiness
+- [x] E09.3-T03 Go 1.27.4 pin refresh and dependency audit
 
 ### E10 — Integrations
 - [x] E10-T01 feature flags
 - [x] E10-T02 FX provider
 - [x] E10-T03 payment processor + sandbox
-- [ ] E10-T04 statement parsers
+- [x] E10-T04 statement parsers (camt.053/BAI2/CSV)
 - [ ] E10-T05 SMTP/maildev
 - [ ] E10-T06 provider tests (G4 slice)
 
@@ -232,6 +234,7 @@ Run `python3 tasks/scripts/check-tasks.py` to verify consistency.
 - [ ] E17-T02 Dockerfiles
 - [ ] E17-T03 compose variants
 - [ ] E17-T04 K8s + ArgoCD
+- [x] E17-T05 modularize existing Compose topology
 
 ### E18 — Docs + DX
 - [ ] E18-T01 pending ADRs

@@ -4,7 +4,7 @@
 # durable state lives in Redpanda + PostgreSQL, never here.
 services:
   nats:
-    image: nats:2.14.6
+    image: nats:2.15.3-alpine
     command: ["-m", "8222"]
     ports: ["4222:4222", "8222:8222"]
     healthcheck:

@@ -530,8 +530,8 @@ graph TB
 ### 4.3 Event Publishing Flow: Dual-Broker Architecture
 
 The repository enforces a dual-broker split:
-1. **Redpanda v26.2 (Durable Event Log)**: The Transactional Outbox poller publishes domain events to partitioned Redpanda topics using the Kafka producer API.
-2. **NATS Core v2.14.6 (Real-Time Edge Mesh)**: Lightweight in-memory bridge relays push signals to NATS Core subjects for sub-millisecond edge WebSocket fanout.
+1. **Redpanda v26.3.1 (Durable Event Log)**: The Transactional Outbox poller publishes domain events to partitioned Redpanda topics using the Kafka producer API.
+2. **NATS Core v2.15.3 (Real-Time Edge Mesh)**: Lightweight in-memory bridge relays push signals to NATS Core subjects for sub-millisecond edge WebSocket fanout.
 
 ```go
 // internal/infrastructure/messaging/redpanda/publisher.go

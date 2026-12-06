@@ -1,0 +1,249 @@
+# Profile A (bare-metal / Docker Compose): Citus 14.2.0 sharded PostgreSQL with
+# Patroni v4.1.5 HA supervised by a 3-node etcd v3.7.4 DCS (E07.1-T02, ADR-013).
+#
+# Tiers: 3x etcd | coordinator (1 primary + 1 standby) | 2 worker shards
+# (each 1 primary + 1 standby). Port 5432 on the host is mapped to the
+# citus-coordinator service; it does not follow Patroni promotion. Synchronous replication
+# (num_sync >= 1) gives RPO=0 on ungraceful primary kill.
+#
+# Included alongside compose.etcd.yml by the HA entry point.
+
+x-dev-postgres-password: &dev-postgres-password postgres_pw
+
+x-patroni-common: &patroni-common
+  image: go-template-citus-patroni:14.2.0-patroni-4.1.5
+  pull_policy: never
+  build:
+    context: ../patroni
+    dockerfile: Dockerfile
+  environment: &patroni-environment
+    PATRONI_ETCD3_HOSTS: "etcd1:2379,etcd2:2379,etcd3:2379"
+    CITUS_DEV_WORKER_PASSWORD: *dev-postgres-password
+  # Each service mounts its own patroni.yml (coordinator vs worker) and sets
+  # PATRONI_SCOPE/NAME/connect addresses via environment overrides.
+  healthcheck:
+    test: ["CMD", "curl", "-fsS", "http://localhost:8008/health"]
+    interval: 10s
+    timeout: 5s
+    retries: 12
+    start_period: 60s
+
+services:
+  citus-coordinator:
+    <<: *patroni-common
+    container_name: citus-coordinator
+    hostname: citus-coordinator
+    environment:
+      <<: *patroni-environment
+      PATRONI_SCOPE: citus-coordinator
+      PATRONI_NAME: citus-coordinator-1
+      PATRONI_RESTAPI_CONNECT_ADDRESS: citus-coordinator:8008
+      PATRONI_POSTGRESQL_CONNECT_ADDRESS: citus-coordinator:5432
+    ports:
+      - "5432:5432"
+      - "8008:8008"
+    volumes:
+      - pg-coordinator-data:/var/lib/postgresql/data
+      - type: bind
+        source: ../patroni/citus-coordinator.yml
+        target: /etc/patroni/patroni.yml
+        read_only: true
+    depends_on:
+      etcd1:
+        condition: service_healthy
+      etcd2:
+        condition: service_healthy
+      etcd3:
+        condition: service_healthy
+
+  citus-coordinator-standby:
+    <<: *patroni-common
+    container_name: citus-coordinator-standby
+    hostname: citus-coordinator-standby
+    environment:
+      <<: *patroni-environment
+      PATRONI_SCOPE: citus-coordinator
+      PATRONI_NAME: citus-coordinator-2
+      PATRONI_RESTAPI_CONNECT_ADDRESS: citus-coordinator-standby:8008
+      PATRONI_POSTGRESQL_CONNECT_ADDRESS: citus-coordinator-standby:5432
+    ports:
+      - "8009:8008"
+    volumes:
+      - pg-coordinator-standby-data:/var/lib/postgresql/data
+      - type: bind
+        source: ../patroni/citus-coordinator.yml
+        target: /etc/patroni/patroni.yml
+        read_only: true
+    depends_on:
+      etcd1:
+        condition: service_healthy
+      etcd2:
+        condition: service_healthy
+      etcd3:
+        condition: service_healthy
+
+  citus-worker1:
+    <<: *patroni-common
+    container_name: citus-worker1
+    hostname: citus-worker1
+    environment:
+      <<: *patroni-environment
+      PATRONI_SCOPE: citus-worker1
+      PATRONI_NAME: citus-worker1-1
+      PATRONI_RESTAPI_CONNECT_ADDRESS: citus-worker1:8008
+      PATRONI_POSTGRESQL_CONNECT_ADDRESS: citus-worker1:5432
+    ports:
+      - "5434:5432"
+      - "8010:8008"
+    volumes:
+      - pg-worker1-data:/var/lib/postgresql/data
+      - type: bind
+        source: ../patroni/citus-worker.yml
+        target: /etc/patroni/patroni.yml
+        read_only: true
+    depends_on:
+      etcd1:
+        condition: service_healthy
+      etcd2:
+        condition: service_healthy
+      etcd3:
+        condition: service_healthy
+
+  citus-worker1-standby:
+    <<: *patroni-common
+    container_name: citus-worker1-standby
+    hostname: citus-worker1-standby
+    environment:
+      <<: *patroni-environment
+      PATRONI_SCOPE: citus-worker1
+      PATRONI_NAME: citus-worker1-2
+      PATRONI_RESTAPI_CONNECT_ADDRESS: citus-worker1-standby:8008
+      PATRONI_POSTGRESQL_CONNECT_ADDRESS: citus-worker1-standby:5432
+    volumes:
+      - pg-worker1-standby-data:/var/lib/postgresql/data
+      - type: bind
+        source: ../patroni/citus-worker.yml
+        target: /etc/patroni/patroni.yml
+        read_only: true
+    depends_on:
+      etcd1:
+        condition: service_healthy
+      etcd2:
+        condition: service_healthy
+      etcd3:
+        condition: service_healthy
+
+  citus-worker2:
+    <<: *patroni-common
+    container_name: citus-worker2
+    hostname: citus-worker2
+    environment:
+      <<: *patroni-environment
+      PATRONI_SCOPE: citus-worker2
+      PATRONI_NAME: citus-worker2-1
+      PATRONI_RESTAPI_CONNECT_ADDRESS: citus-worker2:8008
+      PATRONI_POSTGRESQL_CONNECT_ADDRESS: citus-worker2:5432
+    ports:
+      - "5436:5432"
+      - "8011:8008"
+    volumes:
+      - pg-worker2-data:/var/lib/postgresql/data
+      - type: bind
+        source: ../patroni/citus-worker.yml
+        target: /etc/patroni/patroni.yml
+        read_only: true
+    depends_on:
+      etcd1:
+        condition: service_healthy
+      etcd2:
+        condition: service_healthy
+      etcd3:
+        condition: service_healthy
+
+  citus-worker2-standby:
+    <<: *patroni-common
+    container_name: citus-worker2-standby
+    hostname: citus-worker2-standby
+    environment:
+      <<: *patroni-environment
+      PATRONI_SCOPE: citus-worker2
+      PATRONI_NAME: citus-worker2-2
+      PATRONI_RESTAPI_CONNECT_ADDRESS: citus-worker2-standby:8008
+      PATRONI_POSTGRESQL_CONNECT_ADDRESS: citus-worker2-standby:5432
+    volumes:
+      - pg-worker2-standby-data:/var/lib/postgresql/data
+      - type: bind
+        source: ../patroni/citus-worker.yml
+        target: /etc/patroni/patroni.yml
+        read_only: true
+    depends_on:
+      etcd1:
+        condition: service_healthy
+      etcd2:
+        condition: service_healthy
+      etcd3:
+        condition: service_healthy
+
+  # One-shot cluster wiring: enables citus everywhere and registers both
+  # workers on the coordinator. Retries until every tier is primary-ready.
+  citus-init:
+    image: citusdata/citus:14.2.0
+    container_name: citus-init
+    restart: "no"
+    environment:
+      PGPASSWORD: *dev-postgres-password
+      PGCONNECT_TIMEOUT: "2"
+    command:
+      - sh
+      - -ec
+      - |
+        primary() {
+          for attempt in $$(seq 1 60); do
+            for member in "$$1" "$$1-standby"; do
+              if psql "host=$$member user=postgres dbname=postgres target_session_attrs=read-write" \
+                  -XqAtc "SELECT 1" >/dev/null 2>&1; then
+                printf '%s\n' "$$member"
+                return 0
+              fi
+            done
+            sleep 2
+          done
+          echo "No writable member found for $$1" >&2
+          return 1
+        }
+        coordinator=$$(primary citus-coordinator)
+        worker1=$$(primary citus-worker1)
+        worker2=$$(primary citus-worker2)
+        for host in "$$coordinator" "$$worker1" "$$worker2"; do
+          psql "host=$$host user=postgres dbname=postgres target_session_attrs=read-write" \
+            -v ON_ERROR_STOP=1 -c "CREATE EXTENSION IF NOT EXISTS citus;"
+        done
+        psql "host=$$coordinator user=postgres dbname=postgres target_session_attrs=read-write" \
+          -v ON_ERROR_STOP=1 -v worker1="$$worker1" -v worker2="$$worker2" <<'SQL'
+        SELECT citus_add_node(:'worker1', 5432, 1)
+        WHERE NOT EXISTS (SELECT 1 FROM pg_dist_node WHERE groupid = 1 AND noderole = 'primary');
+        SELECT citus_add_node(:'worker2', 5432, 2)
+        WHERE NOT EXISTS (SELECT 1 FROM pg_dist_node WHERE groupid = 2 AND noderole = 'primary');
+        SELECT nodename, nodeport, isactive FROM pg_dist_node ORDER BY nodename;
+        SQL
+    depends_on:
+      citus-coordinator:
+        condition: service_healthy
+      citus-coordinator-standby:
+        condition: service_healthy
+      citus-worker1:
+        condition: service_healthy
+      citus-worker1-standby:
+        condition: service_healthy
+      citus-worker2:
+        condition: service_healthy
+      citus-worker2-standby:
+        condition: service_healthy
+
+volumes:
+  pg-coordinator-data:
+  pg-coordinator-standby-data:
+  pg-worker1-data:
+  pg-worker1-standby-data:
+  pg-worker2-data:
+  pg-worker2-standby-data:

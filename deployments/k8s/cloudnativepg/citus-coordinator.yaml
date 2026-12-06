@@ -1,5 +1,5 @@
 # Citus coordinator on CloudNativePG v1.30.0 (E07.1-T03, Profile B).
-# imageName is purpose-built from the cloudnative-pg base plus Citus 14.0
+# imageName is purpose-built from the cloudnative-pg base plus Citus 14.2.0
 # (build recipe lands in the E17 image pipeline); the Citus extension is
 # declared in bootstrap postInitSQL so review can verify it statically.
 apiVersion: postgresql.cnpg.io/v1
